@@ -31,8 +31,8 @@ The preview has its own local state and desktop services. It does not silently c
 - Exact duplicate review offers a deterministic “Select extra copies” action and keeps at least one unselected copy in each SHA-256 group. The desktop rechecks both selected content and an unselected matching copy before each move; changed or missing copies stop that item's removal.
 - Temporary files, project artifacts, old installers, and selected duplicate copies can be sent to the Recycle Bin after native confirmation. The operation revalidates server-owned scan IDs and filesystem fingerprints, records exact successful IDs, and stops further moves if activity persistence fails. There is no permanent-delete fallback.
 - Apps inventory hands removal to Windows Apps settings. In-app uninstall, leftover deletion, application updates, and startup/service management remain migration work.
-- Optimize currently offers DNS cache flushing. It does not reproduce the macOS engine's maintenance suite.
-- GPU and fan telemetry, leftover discovery, and similar-photo detection remain unavailable.
+- Optimize offers DNS cache flushing, system drive optimization, network stack reset, font and icon cache rebuilds, Store cache reset, and search index reset, each behind native confirmation.
+- GPU and fan telemetry remain unavailable. Leftover discovery (AppData first-level heuristics) and similar-photo detection (Pictures, dHash + LSH) are implemented in this fork.
 - MCP, HTTP, conductor/engine integration, AI Explain, legacy store import, and broader macOS feature parity are not migrated.
 
 The legacy C# implementation, its tests, bundled engine, and release workflows remain intact. Any migration of its security-sensitive path handling, deletion receipts, authenticated agent APIs, or shared state should be assessed independently before replacing the released application.
@@ -43,8 +43,8 @@ The legacy C# implementation, its tests, bundled engine, and release workflows r
 | ------------------------ | ----------------------------------------------------------------------------------------------------- |
 | Clean and Tune-Up        | Exact application/browser cache rules; a combined scan, review, and execution plan.                   |
 | Apps                     | App details and registered uninstallers, updates, startup entries, and service management.            |
-| Leftovers                | Evidence-based read-only discovery and reveal, matching the current macOS v1 boundary.                |
-| Similar Photos           | Windows image indexing, similarity groups, thumbnails, and review.                                    |
+| Leftovers                | Broader leftover rules beyond AppData first-level heuristics and installed-app name matching.         |
+| Similar Photos           | Large-library indexing, wider image formats, and similarity-threshold tuning.                         |
 | Monitor and connectivity | GPU/fan support where available, deeper process/connection inspection, richer connection diagnostics. |
 | Integrations             | Authenticated MCP/HTTP, conductor/engine coordination, and AI Explain.                                |
 | Release                  | Legacy data migration, native Windows interaction tests, signing, and update delivery.                |

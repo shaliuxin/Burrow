@@ -37,8 +37,11 @@ brew install --cask caezium/tap/burrow
 
 Windows: download from [releases](https://github.com/caezium/Burrow/releases)
 
+> **Fork notice — Windows changes:** This fork ([`shaliuxin/Burrow`](https://github.com/shaliuxin/Burrow)) is based on upstream `caezium/Burrow` at `1609483` and focuses on the Windows apps; macOS code is unchanged. It adds English / Simplified Chinese localization with automatic system-language detection and a persisted language switch, finishes the features that were placeholders or missing in the Windows preview and the TypeScript rewrite (Cleanup, Optimize, Leftovers, Similar Photos, and a one-pass Tune-Up checkup), and fixes several Windows engine integration bugs. Prebuilt unsigned packages are attached to the [fork release](https://github.com/shaliuxin/Burrow/releases/latest). See [Changes in this fork](#changes-in-this-fork) for details.
+
 ## Contents
 
+- [Changes in this fork](#changes-in-this-fork)
 - [Screenshots](#screenshots)
 - [The tools](#the-tools)
 - [Platforms](#platforms)
@@ -53,6 +56,39 @@ Windows: download from [releases](https://github.com/caezium/Burrow/releases)
 - [Develop & test](#develop--test)
 - [Architecture](#architecture)
 - [Attribution & license](#attribution--license)
+
+## Changes in this fork
+
+This fork tracks upstream `caezium/Burrow` (`main`, based on `1609483`) and leaves the macOS app untouched. The changes below live under `windows/`.
+
+### WinUI preview (BurrowWin)
+
+- **Localization**: English and Simplified Chinese (`windows/Localization/`), automatic selection from the system UI language on first launch, a persisted language preference in Settings, live shell rebuild when the language changes, and localized text across the shell, dialogs, settings, history, and tool pages.
+- **UI scale**: normalized text, spacing, and control metrics so the default window renders at standard desktop size instead of oversized content (`windows/Ui/UiScale.cs`, `ScaledContentHost`).
+- **Cleanup page**: no longer a placeholder. It previews with `mole clean --dry-run`, parses the Mole output into an item list with count and reclaimable size, asks for confirmation, then runs `mole clean` with streamed output, cancellation, completion/failure status, and history records.
+- **Optimize page**: no longer a placeholder. It previews with `mole optimize --dry-run`, asks for confirmation, then runs `mole optimize` with streamed output, cancellation, and history records.
+- **Mole output decoding**: `MoleEngineService` and the `mo.exe` shim (`windows/Tools/MoShim`) now decode the engine's console output with the system OEM code page (CP936 on Simplified Chinese Windows) instead of UTF-8, so arrows (`→`) and CJK text survive instead of turning into `?`.
+- **`mole.ps1` argument dispatch**: commands without extra arguments (`mo clean`, `mo optimize`) no longer pass a `$null` positional argument to the command script, which previously failed with "A positional parameter cannot be found that accepts argument ''".
+- **Tests**: unit tests cover the OEM decoding path and Mole preview parsing (181 tests at the time of writing).
+
+### TypeScript rewrite (Burrow Preview)
+
+- **Localization**: English and Simplified Chinese with system-language default, a persisted language switch, translated message catalogues, and i18n unit/UI tests.
+- **Leftovers page**: scans first-level folders under `%USERPROFILE%\AppData` (`Roaming`, `Local`, `LocalLow`), excludes system and development directories, and compares names against the remembered inventory of installed apps. Folders tied to previously installed apps that were active within the last 7 days are skipped; folders older than 30 days that look like app profile data are flagged as stale app data. Includes search filter, multi-select, size totals, a review step, and Recycle Bin removal with content revalidation.
+- **Similar Photos page**: scans the Pictures folder by default (shows a localized error when it is missing and lets you choose another folder), hashes images with a 64-bit difference hash via Electron `nativeImage`, groups near-duplicates with LSH banding and union-find, shows thumbnails, sorts each group oldest first, keeps at least one unselected photo per group, offers "Select extra shots", and revalidates before recycling.
+- **Optimize page**: seven maintenance actions, each with a description, privilege or restart badge, native confirmation before running, localized error messages, and activity records: flush DNS cache, optimize system drive, reset network stack, rebuild font cache, rebuild icon cache, reset Microsoft Store cache, and reset Windows Search index. Actions that require administrator rights report a clear error when the app is not elevated.
+- **Tune-Up checkup**: a one-pass checkup reporting temporary file size and count, startup entries, connectivity and DNS diagnostics, whether the app is elevated, and when it last ran, with links into Clean and Connectivity.
+- **Leftover detection tuning**: camel-case-aware tokenizing and installed-app name matching removed common false positives (vendor, runtime, and empty shell folders); main-process errors are shown without Electron's IPC prefix.
+- **Tests**: Vitest unit tests (70 at the time of writing) and Playwright UI tests (21) including English and Simplified Chinese layouts.
+
+### Verification and downloads
+
+| App | Build and tests | Unsigned packages |
+| --- | --- | --- |
+| WinUI preview | `dotnet test` — 181 passed | `Burrow-v0.10.1-win-x64-setup.exe`, `Burrow-v0.10.1-win-x64.zip` |
+| TypeScript rewrite | `npm run build`, `npm test` (70 passed), Playwright (21 passed) | `Burrow Preview Setup 0.1.0.exe`, `Burrow Preview-0.1.0-win.zip` |
+
+All four packages and `SHA256SUMS.txt` are attached to the [fork release](https://github.com/shaliuxin/Burrow/releases/latest). Build artifacts stay out of git; regenerate them with `windows/scripts/build-release.ps1` (WinUI) or `npm run package:win` (TypeScript rewrite). The packages are unsigned preview builds, as in upstream.
 
 ## Screenshots
 
@@ -123,7 +159,7 @@ Windows: download from [releases](https://github.com/caezium/Burrow/releases)
   </tr>
 </table>
 
-> **Windows TypeScript rewrite:** An initial Electron + React implementation that follows the current macOS UI is available in [`windows/typescript/`](windows/typescript/README.md). It includes live telemetry, local history, reviewed artifact/installer recycling, disk analysis, and read-only duplicate detection. The existing WinUI preview remains alongside it. See the [migration status](windows/typescript/MIGRATION.md) for capability gaps and Windows validation requirements.
+> **Windows TypeScript rewrite:** An Electron + React implementation that follows the current macOS UI is available in [`windows/typescript/`](windows/typescript/README.md). It includes live telemetry, local history, reviewed artifact/installer recycling, disk analysis, duplicate detection, leftover-folder review, similar-photo grouping, the full set of Windows maintenance actions, a one-pass Tune-Up checkup, and English / Simplified Chinese localization. The existing WinUI preview remains alongside it. See the [migration status](windows/typescript/MIGRATION.md) for capability boundaries and Windows validation requirements.
 
 ## The tools
 
@@ -209,9 +245,11 @@ The checked-in Windows app currently includes:
 - Local Windows telemetry sampling for Dashboard, History, tray status, HTTP,
   and MCP.
 - Local JSONL-backed history/activity storage.
-- Optimize preview/confirm flows through Mole where available; the Windows Clean
-  route is present but still a guarded pending stub until Mole Windows exposes a
-  stable non-interactive cleanup contract for the GUI.
+- Clean and Optimize preview/confirm flows through the bundled Mole engine:
+  `clean --dry-run` / `optimize --dry-run` previews, a confirmation dialog,
+  confirmed execution with streamed output, cancellation, and history records.
+- English / Simplified Chinese UI with automatic system-language detection and
+  a persisted language setting, plus normalized UI sizing for the default window.
 - Native Windows fallback flows for Analyze, Purge, installer cleanup, and app
   inventory where the Windows Mole branch is still interactive or lacks JSON.
 - A tray icon, live tooltip, tray HUD, status menu, and quick navigation.

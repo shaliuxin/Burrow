@@ -59,10 +59,10 @@ The [Windows TypeScript workflow](../../.github/workflows/windows-typescript.yml
 | Analyze                          | Read-only directory sizing and a size-proportional treemap.                                                                          |
 | Duplicates                       | SHA-256 groups, select extra copies, and reviewed recycling while preserving an unselected matching copy.                            |
 | Apps                             | Installed app inventory and a handoff to Windows Apps settings for removal.                                                          |
-| Optimize                         | DNS cache flush only. Other macOS maintenance operations have not been ported.                                                       |
+| Optimize                         | Flush DNS cache, optimize system drive, reset network stack, rebuild font/icon caches, reset Store cache, and reset search index, each behind native confirmation. |
 | Ports, Network, Get Online       | Local connections, addresses, DNS configuration, and a public DNS lookup.                                                            |
-| Settings                         | Appearance, sampling interval, retention, and tray behavior.                                                                         |
-| Leftovers and Similar Photos     | Explicitly unavailable in this preview.                                                                                              |
+| Settings                         | Language (English / Simplified Chinese, system default), appearance, sampling interval, retention, and tray behavior.                |
+| Leftovers and Similar Photos     | Leftover folders under AppData with heuristic filtering and reviewed recycling; similar-photo groups under Pictures with thumbnails, Select extra shots, and a keep-at-least-one guard. |
 
 Reviewed removal covers old user temporary files, project artifacts, old installers, and selected exact duplicates. It uses the desktop's reviewed scan record and a native confirmation before sending eligible entries to the Recycle Bin. There is no permanent-delete fallback. A scan does not itself authorize removal.
 
