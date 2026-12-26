@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using BurrowWin.Services;
 using BurrowWin.ViewModels;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Pages;
 
@@ -44,10 +45,10 @@ public sealed partial class InstallerPage : Page
     {
         var dialog = new ContentDialog
         {
-            Title = "Remove old installers?",
-            Content = "BurrowWin will revalidate the exact selected files and move safe targets to the Windows Recycle Bin. Failed or changed targets will remain untouched.",
-            PrimaryButtonText = "Remove",
-            CloseButtonText = "Cancel",
+            Title = Loc.T("Dlg_RemoveInstallers_Title"),
+            Content = Loc.T("Dlg_RemoveInstallers_Content"),
+            PrimaryButtonText = Loc.T("Common_Remove"),
+            CloseButtonText = Loc.T("Common_Cancel"),
             XamlRoot = XamlRoot
         };
 

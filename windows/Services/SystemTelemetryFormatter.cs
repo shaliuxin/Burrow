@@ -1,5 +1,6 @@
 using BurrowWin.Models;
 using System.Globalization;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Services;
 
@@ -47,6 +48,6 @@ public static class SystemTelemetryFormatter
     {
         return snapshot.EffectiveGpuUsagePercent is { } usagePercent
             ? string.Create(CultureInfo.InvariantCulture, $"3D {usagePercent:0.0}%")
-            : "Unavailable";
+            : Loc.T("Common_Unavailable");
     }
 }

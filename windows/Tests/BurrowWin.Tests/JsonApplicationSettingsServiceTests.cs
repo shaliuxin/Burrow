@@ -69,6 +69,23 @@ public sealed class JsonApplicationSettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Language_DefaultsToSystem_AndPersistsCanonicalValue()
+    {
+        var service = new JsonApplicationSettingsService(_settingsPath);
+        Assert.Equal("system", service.Current.Language);
+
+        var saved = await service.SaveAsync(new BurrowSettings
+        {
+            HttpServerAuthToken = service.Current.HttpServerAuthToken,
+            Language = "zh-CN"
+        });
+
+        Assert.Equal("zh-Hans", saved.Language);
+        var reloaded = new JsonApplicationSettingsService(_settingsPath);
+        Assert.Equal("zh-Hans", reloaded.Current.Language);
+    }
+
+    [Fact]
     public void Constructor_MigratesMissingCredentialWithoutChangingOtherSettings()
     {
         File.WriteAllText(_settingsPath,

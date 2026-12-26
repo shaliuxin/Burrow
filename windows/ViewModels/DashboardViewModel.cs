@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 using BurrowWin.Models;
 using BurrowWin.Services;
+using BurrowWin.Localization;
 
 namespace BurrowWin.ViewModels;
 
@@ -47,13 +48,13 @@ public partial class DashboardViewModel : ViewModelBase
     public ObservableCollection<OperationHistoryEntry> RecentActivity { get; } = new();
 
     [ObservableProperty]
-    private string engineStatus = "Not checked";
+    private string engineStatus = Loc.T("Dash_NotChecked");
 
     [ObservableProperty]
     private string enginePath = string.Empty;
 
     [ObservableProperty]
-    private string engineKindText = "Mole";
+    private string engineKindText = Loc.T("Dash_Mole");
 
     [ObservableProperty]
     private bool isBusy;
@@ -62,7 +63,7 @@ public partial class DashboardViewModel : ViewModelBase
     private bool isEngineAvailable;
 
     [ObservableProperty]
-    private string statusContract = "Waiting for engine check";
+    private string statusContract = Loc.T("Dash_WaitingEngine");
 
     [ObservableProperty]
     private double cpuUsagePercent;
@@ -71,46 +72,46 @@ public partial class DashboardViewModel : ViewModelBase
     private double memoryUsagePercent;
 
     [ObservableProperty]
-    private string memorySummary = "Not sampled";
+    private string memorySummary = Loc.T("Dash_NotSampled");
 
     [ObservableProperty]
     private double diskUsagePercent;
 
     [ObservableProperty]
-    private string diskSummary = "Not sampled";
+    private string diskSummary = Loc.T("Dash_NotSampled");
 
     [ObservableProperty]
-    private string networkSummary = "Not sampled";
+    private string networkSummary = Loc.T("Dash_NotSampled");
 
     [ObservableProperty]
-    private string gpuStatus = "Not sampled";
+    private string gpuStatus = Loc.T("Dash_NotSampled");
 
     [ObservableProperty]
     private string capturedAt = string.Empty;
 
     [ObservableProperty]
-    private string telemetryHistorySummary = "No telemetry history recorded yet";
+    private string telemetryHistorySummary = Loc.T("Dash_NoTelemetryHistory");
 
     [ObservableProperty]
     private string telemetryHistoryPath = string.Empty;
 
     [ObservableProperty]
-    private string activitySummary = "No recent activity";
+    private string activitySummary = Loc.T("Dash_NoRecentActivity");
 
     [ObservableProperty]
     private string deviceSummary = "Windows";
 
     [ObservableProperty]
-    private string healthFooter = "up 0d 0h";
+    private string healthFooter = Loc.T("Dash_HealthFooterPlaceholder");
 
     [ObservableProperty]
-    private string cpuCoresBadge = $"{Environment.ProcessorCount} cores";
+    private string cpuCoresBadge = Loc.F("Dash_Cores", Environment.ProcessorCount);
 
     [ObservableProperty]
-    private string cpuFooter = "load 0.00";
+    private string cpuFooter = Loc.T("Dash_CpuFooterPlaceholder");
 
     [ObservableProperty]
-    private string memoryStateBadge = "normal";
+    private string memoryStateBadge = Loc.T("Dash_MemoryNormal");
 
     [ObservableProperty]
     private string diskTotalBadge = "-";
@@ -119,10 +120,10 @@ public partial class DashboardViewModel : ViewModelBase
     private string diskFreeAmountText = "-";
 
     [ObservableProperty]
-    private string diskFreeUnitText = "free";
+    private string diskFreeUnitText = Loc.T("Dash_Free");
 
     [ObservableProperty]
-    private string diskFooter = "Not sampled";
+    private string diskFooter = Loc.T("Dash_NotSampled");
 
     [ObservableProperty]
     private string networkRateText = "-";
@@ -134,34 +135,34 @@ public partial class DashboardViewModel : ViewModelBase
     private string networkRateUnitText = "KB/s";
 
     [ObservableProperty]
-    private string networkFooter = "Not sampled";
+    private string networkFooter = Loc.T("Dash_NotSampled");
 
     [ObservableProperty]
     private string networkBadge = "HTTP";
 
     [ObservableProperty]
-    private string networkAdapterText = "network - unavailable";
+    private string networkAdapterText = Loc.T("Dash_NetworkUnavailable");
 
     [ObservableProperty]
     private string gpuMetricText = "-";
 
     [ObservableProperty]
-    private string gpuFooter = "Windows GPU engine";
+    private string gpuFooter = Loc.T("Dash_GpuEngine");
 
     [ObservableProperty]
     private string batteryMetricText = "-";
 
     [ObservableProperty]
-    private string batteryStateText = "unavailable";
+    private string batteryStateText = Loc.T("Dash_UnavailableLower");
 
     [ObservableProperty]
-    private string batteryFooter = "Desktop or unavailable";
+    private string batteryFooter = Loc.T("Dash_BatteryDesktop");
 
     [ObservableProperty]
-    private string batteryBadge = "Good";
+    private string batteryBadge = Loc.T("Dash_BatteryBadgeGood");
 
     [ObservableProperty]
-    private string batteryHealthBadge = "Unavailable";
+    private string batteryHealthBadge = Loc.T("Dash_BatteryBadgeUnavailable");
 
     [ObservableProperty]
     private string batteryPercentText = "-";
@@ -170,31 +171,31 @@ public partial class DashboardViewModel : ViewModelBase
     private string fanMetricText = "-";
 
     [ObservableProperty]
-    private string fanBadge = "0 fans";
+    private string fanBadge = Loc.T("Dash_FanBadge");
 
     [ObservableProperty]
-    private string fanFooter = "Windows fan telemetry unavailable";
+    private string fanFooter = Loc.T("Dash_FanUnavailable");
 
     [ObservableProperty]
-    private HistoryChartSeries fanStatusChart = HistoryChartSeries.Empty("0 RPM", "avg 0 RPM");
+    private HistoryChartSeries fanStatusChart = HistoryChartSeries.Empty("0 RPM", Loc.F("Chart_AvgFormat", "0 RPM"));
 
     [ObservableProperty]
-    private string topProcessesTitle = "NAME (0)";
+    private string topProcessesTitle = Loc.F("Dash_TopProcessesTitle", 0);
 
     [ObservableProperty]
-    private HistoryChartSeries memoryStatusChart = HistoryChartSeries.Empty("0%", "avg 0%");
+    private HistoryChartSeries memoryStatusChart = HistoryChartSeries.Empty("0%", Loc.F("Chart_AvgFormat", "0%"));
 
     [ObservableProperty]
-    private HistoryChartSeries networkStatusChart = HistoryChartSeries.Empty("0 B/s", "avg 0 B/s");
+    private HistoryChartSeries networkStatusChart = HistoryChartSeries.Empty("0 B/s", Loc.F("Chart_AvgFormat", "0 B/s"));
 
     [ObservableProperty]
-    private HistoryChartSeries networkDownloadChart = HistoryChartSeries.Empty("0 B/s", "avg 0 B/s");
+    private HistoryChartSeries networkDownloadChart = HistoryChartSeries.Empty("0 B/s", Loc.F("Chart_AvgFormat", "0 B/s"));
 
     [ObservableProperty]
-    private HistoryChartSeries networkUploadChart = HistoryChartSeries.Empty("0 B/s", "avg 0 B/s");
+    private HistoryChartSeries networkUploadChart = HistoryChartSeries.Empty("0 B/s", Loc.F("Chart_AvgFormat", "0 B/s"));
 
     [ObservableProperty]
-    private HistoryChartSeries gpuStatusChart = HistoryChartSeries.Empty("0%", "avg 0%");
+    private HistoryChartSeries gpuStatusChart = HistoryChartSeries.Empty("0%", Loc.F("Chart_AvgFormat", "0%"));
 
     public string McpSurfaceSummary => $"HTTP 127.0.0.1:{LocalMcpServerService.DefaultPort} | STDIO Assets\\Mcp\\burrow-mcp-stdio.exe";
 
@@ -210,9 +211,9 @@ public partial class DashboardViewModel : ViewModelBase
 
     public string HealthScore => HealthScoreValue.ToString("0", CultureInfo.InvariantCulture);
 
-    public string HealthStatusText => DiskUsagePercent > 90 || MemoryUsagePercent > 90 ? "Watch" : "Good";
+    public string HealthStatusText => DiskUsagePercent > 90 || MemoryUsagePercent > 90 ? Loc.T("Dash_HealthWatch") : Loc.T("Dash_HealthGood");
 
-    public string HealthReason => DiskUsagePercent > 90 ? "Disk Almost Full" : "System Ready";
+    public string HealthReason => DiskUsagePercent > 90 ? Loc.T("Dash_ReasonDiskAlmostFull") : Loc.T("Dash_ReasonSystemReady");
 
     [RelayCommand]
     public async Task RefreshAsync()
@@ -229,11 +230,11 @@ public partial class DashboardViewModel : ViewModelBase
             IsEngineAvailable = availability.IsAvailable;
             EngineStatus = availability.Message;
             EnginePath = availability.Path ?? string.Empty;
-            EngineKindText = availability.IsAvailable ? availability.Kind.ToString() : "Mole missing";
+            EngineKindText = availability.IsAvailable ? LocLabels.EngineKindLabel(availability.Kind) : Loc.T("Dash_MoleMissingKind");
 
             if (!availability.IsAvailable)
             {
-                StatusContract = "Mole is missing";
+                StatusContract = Loc.T("Dash_MoleMissing");
                 AppendOutput(availability.Message);
                 return;
             }
@@ -241,11 +242,11 @@ public partial class DashboardViewModel : ViewModelBase
             var version = await _moleEngineService.ExecuteCommandAsync("--version", AppendOutput);
             if (version.Succeeded)
             {
-                StatusContract = "Mole engine is available; Dashboard uses native polling until Mole Windows exposes non-interactive status data";
+                StatusContract = Loc.T("Dash_StatusAvailable");
             }
             else
             {
-                StatusContract = "Mole version check failed";
+                StatusContract = Loc.T("Dash_VersionCheckFailed");
                 AppendOutput(version.StandardError);
             }
         }
@@ -306,9 +307,11 @@ public partial class DashboardViewModel : ViewModelBase
             MemorySummary = SystemTelemetryFormatter.MemorySummary(snapshot);
             DiskUsagePercent = snapshot.DiskUsagePercent;
             DiskSummary = SystemTelemetryFormatter.DiskSummary(snapshot);
-            DiskFooter = $"{DiskUsageText} used - {DiskSummary}";
-            NetworkSummary =
-                $"Down {SystemTelemetryFormatter.Rate(snapshot.NetworkReceivedBytesPerSecond)} | Up {SystemTelemetryFormatter.Rate(snapshot.NetworkSentBytesPerSecond)}";
+            DiskFooter = Loc.F("Dash_DiskFooter", DiskUsageText, DiskSummary);
+            NetworkSummary = Loc.F(
+                "Dash_NetworkSummary",
+                SystemTelemetryFormatter.Rate(snapshot.NetworkReceivedBytesPerSecond),
+                SystemTelemetryFormatter.Rate(snapshot.NetworkSentBytesPerSecond));
             NetworkRateText = SystemTelemetryFormatter.Rate(snapshot.NetworkReceivedBytesPerSecond + snapshot.NetworkSentBytesPerSecond);
             (NetworkRateValueText, NetworkRateUnitText) = SplitRateText(NetworkRateText);
             NetworkAdapterText = BuildNetworkEndpointText(snapshot);
@@ -317,29 +320,30 @@ public partial class DashboardViewModel : ViewModelBase
             GpuStatus = SystemTelemetryFormatter.GpuMetric(snapshot);
             GpuMetricText = GpuStatus;
             GpuFooter = snapshot.IsGpuAvailable
-                ? "Windows GPU engine"
-                : snapshot.GpuUnavailableReason ?? "Windows GPU telemetry unavailable";
+                ? Loc.T("Dash_GpuEngine")
+                : LocLabels.GpuReasonLabel(snapshot.GpuUnavailableReason ?? Loc.T("Dash_GpuTelemetryUnavailable"));
             CapturedAt = snapshot.CapturedAt.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-            CpuFooter = string.Create(
-                CultureInfo.InvariantCulture,
-                $"load {snapshot.CpuUsagePercent / 100 * Environment.ProcessorCount:0.00} - {snapshot.TopProcesses.Count} processes");
-            CpuCoresBadge = $"{Environment.ProcessorCount} cores";
-            DeviceSummary = $"Windows - {SystemTelemetryFormatter.Bytes(snapshot.MemoryTotalBytes)}";
+            CpuFooter = Loc.F(
+                "Dash_CpuFooter",
+                (snapshot.CpuUsagePercent / 100 * Environment.ProcessorCount).ToString("0.00", CultureInfo.InvariantCulture),
+                snapshot.TopProcesses.Count);
+            CpuCoresBadge = Loc.F("Dash_Cores", Environment.ProcessorCount);
+            DeviceSummary = Loc.F("Dash_DeviceSummary", SystemTelemetryFormatter.Bytes(snapshot.MemoryTotalBytes));
             HealthFooter = BuildUptimeText(snapshot.CapturedAt);
-            MemoryStateBadge = snapshot.MemoryUsagePercent >= 85 ? "high" : "normal";
+            MemoryStateBadge = snapshot.MemoryUsagePercent >= 85 ? Loc.T("Dash_MemoryHigh") : Loc.T("Dash_MemoryNormal");
             DiskTotalBadge = SystemTelemetryFormatter.Bytes(snapshot.DiskTotalBytes);
             SetDiskFreeText(snapshot);
             SetBatteryText(snapshot);
             FanMetricText = "-";
-            FanBadge = "0 fans";
-            FanFooter = "Windows fan telemetry unavailable";
+            FanBadge = Loc.T("Dash_FanBadge");
+            FanFooter = Loc.T("Dash_FanUnavailable");
 
             TopProcesses.Clear();
             foreach (var process in snapshot.TopProcesses.Take(8))
             {
                 TopProcesses.Add(process);
             }
-            TopProcessesTitle = $"NAME ({TopProcesses.Count})";
+            TopProcessesTitle = Loc.F("Dash_TopProcessesTitle", TopProcesses.Count);
 
             var chartSamples = BuildStatusSamples(recentSnapshots, snapshot);
             RebuildCpuBars(chartSamples);
@@ -347,7 +351,7 @@ public partial class DashboardViewModel : ViewModelBase
             (NetworkDownloadChart, NetworkUploadChart) = BuildNetworkCharts(chartSamples);
             NetworkStatusChart = NetworkDownloadChart;
             GpuStatusChart = BuildGpuChart(chartSamples);
-            FanStatusChart = HistoryChartSeries.Empty("0 RPM", "avg 0 RPM");
+            FanStatusChart = HistoryChartSeries.Empty("0 RPM", Loc.F("Chart_AvgFormat", "0 RPM"));
 
             TelemetryHistorySummary = BuildTelemetryHistorySummary(recentSnapshots);
             ActivitySummary = BuildActivitySummary(recentActivity);
@@ -365,7 +369,7 @@ public partial class DashboardViewModel : ViewModelBase
         var freeBytes = Math.Max(0, snapshot.DiskTotalBytes - snapshot.DiskUsedBytes);
         var formatted = SystemTelemetryFormatter.Bytes(freeBytes).Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         DiskFreeAmountText = formatted.Length > 0 ? formatted[0] : "-";
-        DiskFreeUnitText = formatted.Length > 1 ? $"{formatted[1]} free" : "free";
+        DiskFreeUnitText = formatted.Length > 1 ? Loc.F("Dash_FreeFormat", formatted[1]) : Loc.T("Dash_Free");
     }
 
     private void SetBatteryText(SystemTelemetrySnapshot snapshot)
@@ -373,9 +377,9 @@ public partial class DashboardViewModel : ViewModelBase
         if (!snapshot.HasBattery || !snapshot.BatteryChargePercent.HasValue)
         {
             BatteryMetricText = "-";
-            BatteryStateText = "unavailable";
-            BatteryFooter = "Desktop or unavailable";
-            BatteryBadge = "Good";
+            BatteryStateText = Loc.T("Dash_UnavailableLower");
+            BatteryFooter = Loc.T("Dash_BatteryDesktop");
+            BatteryBadge = Loc.T("Dash_BatteryBadgeGood");
             BatteryHealthBadge = "Unavailable";
             BatteryPercentText = "-";
             return;
@@ -383,10 +387,10 @@ public partial class DashboardViewModel : ViewModelBase
 
         var percent = Math.Clamp(snapshot.BatteryChargePercent.Value, 0, 100);
         BatteryMetricText = percent.ToString("0", CultureInfo.InvariantCulture);
-        BatteryStateText = snapshot.BatteryStatusText;
+        BatteryStateText = LocLabels.BatteryStatusLabel(snapshot.BatteryStatusText);
         BatteryFooter = BuildBatteryFooter(snapshot);
-        BatteryBadge = snapshot.BatteryHealthText;
-        BatteryHealthBadge = snapshot.BatteryHealthText;
+        BatteryBadge = LocLabels.BatteryHealthLabel(snapshot.BatteryHealthText);
+        BatteryHealthBadge = LocLabels.BatteryHealthLabel(snapshot.BatteryHealthText);
         BatteryPercentText = string.Create(CultureInfo.InvariantCulture, $"{percent:0}%");
     }
 
@@ -395,11 +399,11 @@ public partial class DashboardViewModel : ViewModelBase
         var parts = new List<string>();
         if (snapshot.BatteryEstimatedSecondsRemaining is > 0)
         {
-            parts.Add($"{FormatBatteryDuration(snapshot.BatteryEstimatedSecondsRemaining.Value)} left");
+            parts.Add(Loc.F("Dash_BatteryLeft", FormatBatteryDuration(snapshot.BatteryEstimatedSecondsRemaining.Value)));
         }
 
-        parts.Add(string.Create(CultureInfo.InvariantCulture, $"{Math.Clamp(snapshot.BatteryChargePercent ?? 0, 0, 100):0}% charge"));
-        parts.Add(snapshot.BatteryStatusText);
+        parts.Add(Loc.F("Dash_BatteryCharge", Math.Clamp(snapshot.BatteryChargePercent ?? 0, 0, 100).ToString("0", CultureInfo.InvariantCulture)));
+        parts.Add(LocLabels.BatteryStatusLabel(snapshot.BatteryStatusText));
         return string.Join(" - ", parts);
     }
 
@@ -411,7 +415,7 @@ public partial class DashboardViewModel : ViewModelBase
             return $"{(int)duration.TotalHours}:{duration.Minutes:00}";
         }
 
-        return $"{duration.Minutes:0}m";
+        return Loc.F("Dash_BatteryMinutes", duration.Minutes.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
     }
 
     private void RebuildCpuBars(IReadOnlyList<SystemTelemetrySnapshot> samples)
@@ -492,7 +496,7 @@ public partial class DashboardViewModel : ViewModelBase
     {
         if (values.Count == 0)
         {
-            return HistoryChartSeries.Empty(formatter(0), $"avg {formatter(0)}");
+            return HistoryChartSeries.Empty(formatter(0), Loc.F("Chart_AvgFormat", formatter(0)));
         }
 
         if (maximum <= 0)
@@ -511,16 +515,16 @@ public partial class DashboardViewModel : ViewModelBase
             points.Add(new Point(x, y));
         }
 
-        return new HistoryChartSeries(formatter(values[^1]), $"avg {formatter(values.Average())}", points);
+        return new HistoryChartSeries(formatter(values[^1]), Loc.F("Chart_AvgFormat", formatter(values.Average())), points);
     }
 
     private static string BuildNetworkEndpointText(SystemTelemetrySnapshot snapshot)
     {
         var interfaceName = string.IsNullOrWhiteSpace(snapshot.NetworkInterfaceName)
-            ? "network"
+            ? Loc.T("Dash_Network")
             : snapshot.NetworkInterfaceName.Trim();
         var address = string.IsNullOrWhiteSpace(snapshot.NetworkIPv4Address)
-            ? "unavailable"
+            ? Loc.T("Dash_UnavailableLower")
             : snapshot.NetworkIPv4Address.Trim();
 
         return $"{interfaceName} · {address}";
@@ -575,13 +579,13 @@ public partial class DashboardViewModel : ViewModelBase
 
         if (values.Length == 0)
         {
-            return HistoryChartSeries.Empty("Unavailable", "avg unavailable");
+            return HistoryChartSeries.Empty(Loc.T("Common_Unavailable"), Loc.T("Chart_AvgUnavailable"));
         }
 
         var chart = BuildChartFromValues(values, 100, SystemTelemetryFormatter.Percent);
         var latestText = ordered[^1].EffectiveGpuUsagePercent is { } latest
             ? SystemTelemetryFormatter.Percent(latest)
-            : "Unavailable";
+            : Loc.T("Common_Unavailable");
         return new HistoryChartSeries(latestText, chart.AverageText, chart.Points);
     }
 
@@ -589,32 +593,38 @@ public partial class DashboardViewModel : ViewModelBase
     {
         var uptime = TimeSpan.FromMilliseconds(Environment.TickCount64);
         var since = capturedAt - uptime;
-        return string.Create(CultureInfo.InvariantCulture, $"up {(int)uptime.TotalDays}d {uptime.Hours}h - since {since:MMM dd}");
+        return Loc.F(
+            "Dash_Uptime",
+            (int)uptime.TotalDays,
+            uptime.Hours,
+            since.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
 
     private static string BuildTelemetryHistorySummary(IReadOnlyList<SystemTelemetrySnapshot> snapshots)
     {
         if (snapshots.Count == 0)
         {
-            return "No telemetry history recorded yet";
+            return Loc.T("Dash_NoTelemetryHistory");
         }
 
         var averageCpu = snapshots.Average(snapshot => snapshot.CpuUsagePercent);
         var averageMemory = snapshots.Average(snapshot => snapshot.MemoryUsagePercent);
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{snapshots.Count} recent samples | avg CPU {averageCpu:0.0}% | avg memory {averageMemory:0.0}%");
+        return Loc.F(
+            "Dash_TelemetrySummary",
+            snapshots.Count,
+            averageCpu.ToString("0.0", CultureInfo.InvariantCulture),
+            averageMemory.ToString("0.0", CultureInfo.InvariantCulture));
     }
 
     private static string BuildActivitySummary(IReadOnlyList<OperationHistoryEntry> entries)
     {
         if (entries.Count == 0)
         {
-            return "No recent activity";
+            return Loc.T("Dash_NoRecentActivity");
         }
 
         var succeeded = entries.Count(entry => entry.Succeeded);
-        return $"{entries.Count} recent operations | {succeeded} succeeded";
+        return Loc.F("Dash_ActivitySummary", entries.Count, succeeded);
     }
 
     private void AppendOutput(string line)

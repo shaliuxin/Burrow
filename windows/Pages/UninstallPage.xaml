@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:BurrowWin.Localization"
     xmlns:models="using:BurrowWin.Models"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:viewModels="using:BurrowWin.ViewModels"
@@ -65,19 +66,19 @@
                     <Button
                         x:Name="UninstallTabButton"
                         Click="AppsTabButton_Click"
-                        Content="Uninstall"
+                        loc:LocalizedText.Key="Common_Uninstall"
                         Style="{StaticResource BurrowTopNavButtonSelectedStyle}"
                         Tag="uninstall" />
                     <Button
                         x:Name="UpdatesTabButton"
                         Click="AppsTabButton_Click"
-                        Content="Updates"
+                        loc:LocalizedText.Key="Apps_Updates"
                         Style="{StaticResource BurrowTopNavButtonStyle}"
                         Tag="updates" />
                     <Button
                         x:Name="StartupTabButton"
                         Click="AppsTabButton_Click"
-                        Content="Startup"
+                        loc:LocalizedText.Key="Apps_Startup"
                         Style="{StaticResource BurrowTopNavButtonStyle}"
                         Tag="startup" />
                 </StackPanel>
@@ -102,7 +103,7 @@
                     MinWidth="112"
                     Command="{Binding SortCommand}"
                     CommandParameter="name"
-                    Content="name"
+                    loc:LocalizedText.Key="Apps_Name"
                     Style="{StaticResource BurrowTopNavButtonStyle}" />
                 <Button
                     x:Name="SizeSortButton"
@@ -111,7 +112,7 @@
                     MinWidth="112"
                     Command="{Binding SortCommand}"
                     CommandParameter="size"
-                    Content="size"
+                    loc:LocalizedText.Key="Apps_Size"
                     Style="{StaticResource BurrowTopNavButtonSelectedStyle}" />
                 <Button
                     x:Name="SourceSortButton"
@@ -120,7 +121,7 @@
                     MinWidth="112"
                     Command="{Binding SortCommand}"
                     CommandParameter="source"
-                    Content="source"
+                    loc:LocalizedText.Key="Apps_Source"
                     Style="{StaticResource BurrowTopNavButtonStyle}" />
                 <Button
                     Grid.Column="3"
@@ -133,7 +134,7 @@
             <TextBox
                 Grid.Column="2"
                 VerticalAlignment="Center"
-                PlaceholderText="Search apps"
+                loc:LocalizedText.Key="Apps_Search"
                 Style="{StaticResource AppsSearchBoxStyle}"
                 Text="{Binding SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         </Grid>
@@ -274,7 +275,7 @@
                                                 <Button
                                                     Grid.Column="2"
                                                     Command="{Binding DataContext.SelectAllLeftoversCommand, ElementName=AppsRoot}"
-                                                    Content="Select all"
+                                                    loc:LocalizedText.Key="Apps_SelectAllButton"
                                                     Foreground="{StaticResource BurrowOrangeBrush}"
                                                     Style="{StaticResource BurrowTopNavButtonStyle}" />
                                             </Grid>
@@ -285,7 +286,7 @@
                                                 Spacing="12">
                                                 <Button
                                                     Command="{Binding DataContext.PreviewLeftoversCommand, ElementName=AppsRoot}"
-                                                    Content="Preview leftovers"
+                                                    loc:LocalizedText.Key="Apps_PreviewLeftovers"
                                                     Style="{StaticResource BurrowSecondaryPillButtonStyle}" />
                                                 <TextBlock
                                                     VerticalAlignment="Center"
@@ -301,7 +302,7 @@
                                                 FontSize="16"
                                                 FontWeight="Bold"
                                                 Foreground="{StaticResource BurrowDimBrush}"
-                                                Text="AUTO SELECTED" />
+                                                loc:LocalizedText.Key="Apps_AutoSelected" />
 
                                             <ListView
                                                 Grid.Row="3"
@@ -326,7 +327,7 @@
                                                                 FontSize="17"
                                                                 FontWeight="SemiBold"
                                                                 Foreground="{StaticResource BurrowMutedBrush}"
-                                                                Text="{x:Bind Category}"
+                                                                Text="{x:Bind CategoryText}"
                                                                 TextTrimming="CharacterEllipsis" />
                                                             <TextBlock
                                                                 Grid.Column="2"
@@ -386,7 +387,7 @@
                             FontSize="22"
                             FontWeight="Bold"
                             Foreground="{StaticResource BurrowMutedBrush}"
-                            Text="0 updates" />
+                            loc:LocalizedText.Key="Apps_ZeroUpdates" />
                         <StackPanel
                             Grid.Column="1"
                             VerticalAlignment="Center"
@@ -402,12 +403,12 @@
                                 FontSize="16"
                                 FontWeight="Bold"
                                 Foreground="{StaticResource BurrowDimBrush}"
-                                Text="Checking..." />
+                                loc:LocalizedText.Key="Apps_Checking" />
                         </StackPanel>
                         <Button
                             Grid.Column="2"
                             Click="UnsupportedAppsFeatureButton_Click"
-                            Content="Check for updates"
+                            loc:LocalizedText.Key="Apps_CheckUpdates"
                             Style="{StaticResource BurrowPillButtonStyle}" />
                     </Grid>
 
@@ -418,7 +419,7 @@
                                 FontSize="18"
                                 FontWeight="Bold"
                                 Foreground="{StaticResource BurrowDimBrush}"
-                                Text="APPS WITH AN UPDATE MECHANISM 0" />
+                                loc:LocalizedText.Key="Apps_UpdateMechanismCount" />
                             <Border
                                 Padding="24"
                                 Background="#14100E"
@@ -440,7 +441,7 @@
                                         <TextBlock
                                             FontSize="22"
                                             FontWeight="SemiBold"
-                                            Text="Mole Windows updates" />
+                                            loc:LocalizedText.Key="Apps_MoleUpdates" />
                                         <TextBlock
                                             FontFamily="{StaticResource BurrowMonoFont}"
                                             FontSize="16"
@@ -454,7 +455,7 @@
                                             FontFamily="{StaticResource BurrowMonoFont}"
                                             FontWeight="Bold"
                                             Foreground="{StaticResource BurrowOrangeBrush}"
-                                            Text="Preview" />
+                                            loc:LocalizedText.Key="Common_Preview" />
                                     </Border>
                                 </Grid>
                             </Border>
@@ -475,7 +476,7 @@
                             FontSize="22"
                             FontWeight="Bold"
                             Foreground="{StaticResource BurrowMutedBrush}"
-                            Text="Startup inventory" />
+                            loc:LocalizedText.Key="Apps_StartupInventory" />
                     </Grid>
 
                     <ScrollViewer Grid.Row="1">
@@ -485,7 +486,7 @@
                                 FontSize="18"
                                 FontWeight="Bold"
                                 Foreground="{StaticResource BurrowDimBrush}"
-                                Text="WINDOWS STARTUP ITEMS 0" />
+                                loc:LocalizedText.Key="Apps_StartupCount" />
                             <Border
                                 Padding="24"
                                 Background="#14100E"
@@ -507,7 +508,7 @@
                                         <TextBlock
                                             FontSize="22"
                                             FontWeight="SemiBold"
-                                            Text="Startup management" />
+                                            loc:LocalizedText.Key="Apps_StartupManagement" />
                                         <TextBlock
                                             FontFamily="{StaticResource BurrowMonoFont}"
                                             FontSize="16"
@@ -521,7 +522,7 @@
                                             FontFamily="{StaticResource BurrowMonoFont}"
                                             FontWeight="Bold"
                                             Foreground="{StaticResource BurrowGoldBrush}"
-                                            Text="Pending" />
+                                            loc:LocalizedText.Key="Apps_Pending" />
                                     </Border>
                                 </Grid>
                             </Border>
@@ -561,20 +562,20 @@
                 Grid.Column="1"
                 Margin="0,0,12,0"
                 Command="{Binding CancelCommand}"
-                Content="Cancel"
+                loc:LocalizedText.Key="Common_Cancel"
                 IsEnabled="{Binding CanCancel}"
                 Style="{StaticResource BurrowSecondaryPillButtonStyle}" />
             <Button
                 Grid.Column="2"
                 Margin="0,0,12,0"
                 Click="RemoveLeftoversButton_Click"
-                Content="Remove leftovers"
+                loc:LocalizedText.Key="Apps_RemoveLeftovers"
                 IsEnabled="{Binding CanRemoveSelectedLeftovers}"
                 Style="{StaticResource BurrowSecondaryPillButtonStyle}" />
             <Button
                 Grid.Column="3"
                 Click="UninstallButton_Click"
-                Content="Uninstall"
+                loc:LocalizedText.Key="Common_Uninstall"
                 IsEnabled="{Binding CanLaunchUninstaller}"
                 Style="{StaticResource BurrowPillButtonStyle}" />
         </Grid>

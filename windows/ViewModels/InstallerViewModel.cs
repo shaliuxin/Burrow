@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using BurrowWin.Models;
 using BurrowWin.Services;
+using BurrowWin.Localization;
 
 namespace BurrowWin.ViewModels;
 
@@ -36,16 +37,16 @@ public partial class InstallerViewModel : ViewModelBase
     private bool canRemove;
 
     [ObservableProperty]
-    private string summary = "Ready to scan old installers";
+    private string summary = Loc.T("Installer_Ready");
 
     [ObservableProperty]
-    private string selectedSummary = "0 files";
+    private string selectedSummary = Loc.T("Installer_ZeroFiles");
 
     [ObservableProperty]
-    private string engineSummary = "Mole Windows has no dedicated installer command yet; this view mirrors Mole's old Downloads installer/archive rules.";
+    private string engineSummary = Loc.T("Installer_EngineSummary");
 
     [ObservableProperty]
-    private string currentTarget = "No active target";
+    private string currentTarget = Loc.T("Installer_CurrentTargetNone");
 
     [ObservableProperty]
     private int progressValue;
@@ -72,15 +73,15 @@ public partial class InstallerViewModel : ViewModelBase
 
         var startedAt = Stopwatch.GetTimestamp();
         var succeeded = false;
-        var historySummary = "Installer preview did not finish";
+        var historySummary = Loc.T("Installer_HistoryNotFinished");
 
         IsBusy = true;
         CanRemove = false;
         ClearItems();
         OutputLines.Clear();
         OnPropertyChanged(nameof(OutputText));
-        Summary = "Scanning old installers...";
-        CurrentTarget = "Scanning the configured Downloads directory";
+        Summary = Loc.T("Installer_Scanning");
+        CurrentTarget = Loc.T("Installer_ScanningDownloads");
         IsProgressIndeterminate = true;
         BeginOperation();
 
@@ -94,8 +95,8 @@ public partial class InstallerViewModel : ViewModelBase
             RunOnUiThread(() =>
             {
                 EngineSummary = availability.IsAvailable
-                    ? $"Mole engine available at {availability.Path}; installer preview uses Mole-compatible Downloads rules."
-                    : $"{availability.Message} Installer preview uses local Windows Downloads rules.";
+                    ? Loc.F("Installer_EngineAvailable", availability.Path)
+                    : Loc.F("Installer_EngineFallback", availability.Message);
 
                 ClearItems();
                 foreach (var item in items)
@@ -110,7 +111,7 @@ public partial class InstallerViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
-            historySummary = "Installer preview cancelled before completion";
+            historySummary = Loc.T("Installer_HistoryCancelled");
             RunOnUiThread(() => Summary = historySummary);
         }
         finally
@@ -126,7 +127,7 @@ public partial class InstallerViewModel : ViewModelBase
             {
                 IsBusy = false;
                 IsProgressIndeterminate = false;
-                CurrentTarget = "No active target";
+                CurrentTarget = Loc.T("Installer_CurrentTargetNone");
                 UpdateSelectionState();
                 EndOperation();
             });
@@ -153,18 +154,18 @@ public partial class InstallerViewModel : ViewModelBase
         }
 
         var startedAt = Stopwatch.GetTimestamp();
-        var historySummary = "Installer removal did not finish";
+        var historySummary = Loc.T("Installer_RemovalNotFinished");
 
         IsBusy = true;
         CanRemove = false;
         OutputLines.Clear();
         OnPropertyChanged(nameof(OutputText));
-        Summary = "Removing selected installers...";
+        Summary = Loc.T("Installer_Removing");
         BeginOperation();
         IsProgressIndeterminate = false;
         ProgressMaximum = 100;
         ProgressValue = 0;
-        CurrentTarget = "Waiting to process the first selected file";
+        CurrentTarget = Loc.T("Installer_WaitingFirstFile");
 
         try
         {
@@ -180,7 +181,7 @@ public partial class InstallerViewModel : ViewModelBase
             {
                 foreach (var result in batch.ItemResults)
                 {
-                    OutputLines.Add($"{result.Status}: {result.Path} {result.Message}");
+                    OutputLines.Add($"{LocLabels.StatusLabel(result.Status)}: {result.Path} {result.Message}");
                 }
 
                 Summary = historySummary;
@@ -200,7 +201,7 @@ public partial class InstallerViewModel : ViewModelBase
             {
                 IsBusy = false;
                 IsProgressIndeterminate = false;
-                CurrentTarget = "No active target";
+                CurrentTarget = Loc.T("Installer_CurrentTargetNone");
                 UpdateSelectionState();
                 EndOperation();
             });
@@ -211,7 +212,7 @@ public partial class InstallerViewModel : ViewModelBase
     public void Cancel()
     {
         _operationCancellation?.Cancel();
-        Summary = "Cancellation requested; waiting for the active item to finish...";
+        Summary = Loc.T("Common_Cancelling");
     }
 
     [RelayCommand]
@@ -248,7 +249,7 @@ public partial class InstallerViewModel : ViewModelBase
     {
         var selected = Items.Where(item => item.IsSelected).ToList();
         var selectedBytes = selected.Sum(item => item.SizeBytes);
-        SelectedSummary = $"{selected.Count} files - {SystemTelemetryFormatter.Bytes(selectedBytes)}";
+        SelectedSummary = Loc.F("Installer_FilesSummary", selected.Count, SystemTelemetryFormatter.Bytes(selectedBytes));
         CanRemove = selected.Count > 0 && !IsBusy;
     }
 
@@ -267,18 +268,25 @@ public partial class InstallerViewModel : ViewModelBase
     {
         if (items.Count == 0)
         {
-            return "No old installers found";
+            return Loc.T("Installer_NoneFound");
         }
 
         var totalBytes = items.Sum(item => item.SizeBytes);
-        return $"{items.Count} files - {SystemTelemetryFormatter.Bytes(totalBytes)}";
+        return Loc.F("Installer_FilesSummary", items.Count, SystemTelemetryFormatter.Bytes(totalBytes));
     }
 
     private static string BuildRemovalSummary(DeletionBatchResult batch)
     {
-        return $"{batch.Outcome}: recycled {batch.RecycledCount}/{batch.TotalSelectedItems} files, " +
-               $"absent {batch.AlreadyAbsentCount}, rejected {batch.RejectedCount}, failed {batch.FailedCount}, " +
-               $"recycled {SystemTelemetryFormatter.Bytes(batch.RecycledBytes)} (operation {batch.OperationId})";
+        return Loc.F(
+            "Installer_RemovalSummary",
+            LocLabels.OutcomeLabel(batch.Outcome),
+            batch.RecycledCount,
+            batch.TotalSelectedItems,
+            batch.AlreadyAbsentCount,
+            batch.RejectedCount,
+            batch.FailedCount,
+            SystemTelemetryFormatter.Bytes(batch.RecycledBytes),
+            batch.OperationId);
     }
 
     private void ApplyProgress(DeletionProgress progress)
@@ -287,7 +295,7 @@ public partial class InstallerViewModel : ViewModelBase
         {
             ProgressMaximum = 100;
             ProgressValue = Math.Clamp(progress.CompletionPercent, 0, 100);
-            CurrentTarget = progress.CurrentPath ?? "Waiting for next target";
+            CurrentTarget = progress.CurrentPath ?? Loc.T("Installer_WaitingNextTarget");
         });
     }
 

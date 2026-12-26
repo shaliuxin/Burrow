@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Models;
 
@@ -27,6 +28,9 @@ public sealed record OperationHistoryEntry(
 
     [JsonIgnore]
     public string ResultText => BatchOutcome.HasValue
-        ? $"{BatchOutcome.Value} ({ExitCode})"
-        : Succeeded ? $"Succeeded ({ExitCode})" : $"Failed ({ExitCode})";
+        ? $"{LocLabels.OutcomeLabel(BatchOutcome.Value)} ({ExitCode})"
+        : Succeeded ? Loc.F("Hist_Succeeded", ExitCode) : Loc.F("Hist_Failed", ExitCode);
+
+    [JsonIgnore]
+    public string OperationText => LocLabels.OperationLabel(Operation);
 }

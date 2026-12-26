@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using BurrowWin.Models;
 using BurrowWin.Services;
+using BurrowWin.Localization;
 
 namespace BurrowWin.ViewModels;
 
@@ -19,7 +20,7 @@ public partial class ActivityViewModel : ViewModelBase
     public ObservableCollection<OperationHistoryEntry> Entries { get; } = new();
 
     [ObservableProperty]
-    private string summary = "No activity loaded";
+    private string summary = Loc.T("Activity_NoActivityLoaded");
 
     [ObservableProperty]
     private string historyPath = string.Empty;
@@ -36,7 +37,7 @@ public partial class ActivityViewModel : ViewModelBase
                 Entries.Add(entry);
             }
 
-            Summary = entries.Count == 0 ? "No Burrow activity yet" : $"{entries.Count} recent operations";
+            Summary = entries.Count == 0 ? Loc.T("Activity_NoneYet") : Loc.F("Activity_CountFormat", entries.Count);
         });
     }
 }

@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using BurrowWin.Ui;
 using BurrowWin.ViewModels;
 using System.ComponentModel;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Pages;
 
@@ -59,14 +60,14 @@ public sealed partial class UninstallPage : Page
 
     private async void UninstallButton_Click(object sender, RoutedEventArgs e)
     {
-        var appName = ViewModel.SelectedApplication?.Name ?? "the selected application";
+        var appName = ViewModel.SelectedApplication?.Name ?? Loc.T("Apps_FallbackAppName");
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Start uninstaller",
-            Content = $"This launches the registered Windows uninstaller for {appName}. Follow the vendor uninstaller prompts before removing leftovers.",
-            PrimaryButtonText = "Start",
-            CloseButtonText = "Cancel",
+            Title = Loc.T("Apps_UninstallDialogTitle"),
+            Content = Loc.F("Apps_UninstallDialogContent", appName),
+            PrimaryButtonText = Loc.T("Apps_StartButton"),
+            CloseButtonText = Loc.T("Common_Cancel"),
             DefaultButton = ContentDialogButton.Close
         };
 
@@ -82,10 +83,10 @@ public sealed partial class UninstallPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Remove selected leftovers",
-            Content = "BurrowWin will revalidate the exact checked leftovers and move safe targets to the Windows Recycle Bin. Protected, changed, or unapproved paths will remain untouched.",
-            PrimaryButtonText = "Remove",
-            CloseButtonText = "Cancel",
+            Title = Loc.T("Apps_RemoveDialogTitle"),
+            Content = Loc.T("Apps_RemoveDialogContent"),
+            PrimaryButtonText = Loc.T("Common_Remove"),
+            CloseButtonText = Loc.T("Common_Cancel"),
             DefaultButton = ContentDialogButton.Close
         };
 
@@ -102,9 +103,9 @@ public sealed partial class UninstallPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Mole Windows is still being updated",
-            Content = "Non-interactive Windows app update sources are not available yet. Burrow will show updates here when Mole exposes safe update metadata.",
-            CloseButtonText = "OK",
+            Title = Loc.T("Apps_UpdatesDialogTitle"),
+            Content = Loc.T("Apps_UpdatesDialogContent"),
+            CloseButtonText = Loc.T("Common_Ok"),
             DefaultButton = ContentDialogButton.Close
         };
 

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 using BurrowWin.Models;
 using BurrowWin.Services;
+using BurrowWin.Localization;
 
 namespace BurrowWin.ViewModels;
 
@@ -30,7 +31,7 @@ public partial class HistoryViewModel : ViewModelBase
     public ObservableCollection<ProcessUsageSummary> CpuProcessLeaders { get; } = new();
 
     [ObservableProperty]
-    private string summary = "No samples loaded";
+    private string summary = Loc.T("History_NoSamplesLoaded");
 
     [ObservableProperty]
     private string historyPath = string.Empty;
@@ -48,16 +49,16 @@ public partial class HistoryViewModel : ViewModelBase
     private double averageDisk;
 
     [ObservableProperty]
-    private HistoryChartSeries cpuUsageChart = HistoryChartSeries.Empty("0%", "avg 0%");
+    private HistoryChartSeries cpuUsageChart = HistoryChartSeries.Empty("0%", Loc.F("Chart_AvgFormat", "0%"));
 
     [ObservableProperty]
-    private HistoryChartSeries memoryChart = HistoryChartSeries.Empty("0%", "avg 0%");
+    private HistoryChartSeries memoryChart = HistoryChartSeries.Empty("0%", Loc.F("Chart_AvgFormat", "0%"));
 
     [ObservableProperty]
-    private HistoryChartSeries diskChart = HistoryChartSeries.Empty("0%", "avg 0%");
+    private HistoryChartSeries diskChart = HistoryChartSeries.Empty("0%", Loc.F("Chart_AvgFormat", "0%"));
 
     [ObservableProperty]
-    private HistoryChartSeries networkChart = HistoryChartSeries.Empty("0 B/s", "avg 0 B/s");
+    private HistoryChartSeries networkChart = HistoryChartSeries.Empty("0 B/s", Loc.F("Chart_AvgFormat", "0 B/s"));
 
     [RelayCommand]
     public async Task RefreshAsync()
@@ -80,14 +81,14 @@ public partial class HistoryViewModel : ViewModelBase
 
             if (samples.Count == 0)
             {
-                Summary = $"No telemetry samples in {range.Label}";
+                Summary = Loc.F("History_NoSamplesInRange", range.Label);
                 AverageCpu = 0;
                 AverageMemory = 0;
                 AverageDisk = 0;
-                CpuUsageChart = HistoryChartSeries.Empty("0%", "avg 0%");
-                MemoryChart = HistoryChartSeries.Empty("0%", "avg 0%");
-                DiskChart = HistoryChartSeries.Empty("0%", "avg 0%");
-                NetworkChart = HistoryChartSeries.Empty("0 B/s", "avg 0 B/s");
+                CpuUsageChart = HistoryChartSeries.Empty("0%", Loc.F("Chart_AvgFormat", "0%"));
+                MemoryChart = HistoryChartSeries.Empty("0%", Loc.F("Chart_AvgFormat", "0%"));
+                DiskChart = HistoryChartSeries.Empty("0%", Loc.F("Chart_AvgFormat", "0%"));
+                NetworkChart = HistoryChartSeries.Empty("0 B/s", Loc.F("Chart_AvgFormat", "0 B/s"));
                 CpuProcessLeaders.Clear();
                 return;
             }
@@ -110,7 +111,7 @@ public partial class HistoryViewModel : ViewModelBase
                 CpuProcessLeaders.Add(process);
             }
 
-            Summary = $"{samples.Count} samples in {range.Label} | latest {samples[0].CapturedAt.ToLocalTime():HH:mm:ss}";
+            Summary = Loc.F("History_SummaryFormat", samples.Count, range.Label, samples[0].CapturedAt.ToLocalTime().ToString("HH:mm:ss"));
         });
     }
 
@@ -131,7 +132,7 @@ public partial class HistoryViewModel : ViewModelBase
             .ToArray();
         if (orderedSamples.Length == 0)
         {
-            return HistoryChartSeries.Empty(formatter(0), $"avg {formatter(0)}");
+            return HistoryChartSeries.Empty(formatter(0), Loc.F("Chart_AvgFormat", formatter(0)));
         }
 
         var values = orderedSamples
@@ -158,7 +159,7 @@ public partial class HistoryViewModel : ViewModelBase
 
         return new HistoryChartSeries(
             formatter(values[^1]),
-            $"avg {formatter(values.Average())}",
+            Loc.F("Chart_AvgFormat", formatter(values.Average())),
             points);
     }
 }

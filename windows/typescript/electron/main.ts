@@ -12,14 +12,22 @@ import {
   Tray,
   type IpcMainInvokeEvent,
 } from 'electron';
+import os from 'node:os';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { lstat, realpath } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { LocalStore, ScanService, SystemService, TelemetryService } from './services';
+import { OPTIMIZE_ACTIONS } from './services/system';
 import { drainWithin } from './services/lifecycle';
 import { recycleReviewed } from './services/recycle';
-import type { ScanKind, Settings, Snapshot } from '../src/shared/contracts';
+import {
+  createI18n,
+  normalizeLanguagePreference,
+  resolveLanguage,
+  type I18n,
+} from '../src/shared/i18n';
+import type { CheckupResult, OptimizeAction, ScanKind, Settings, Snapshot } from '../src/shared/contracts';
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'burrow', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -36,8 +44,56 @@ let shutdown: Promise<void> | null = null;
 let creatingWindow: Promise<void> | null = null;
 let store: LocalStore;
 const telemetry = new TelemetryService();
-const scanner = new ScanService();
 const system = new SystemService();
+const scanner = new ScanService(
+  {},
+  {
+    // Perceptual dHash (9x8 grayscale, 64-bit) decoded through Electron's native image bridge.
+    photoHash: async (file) => {
+      try {
+        const image = nativeImage.createFromPath(file);
+        if (image.isEmpty()) return null;
+        const size = image.getSize();
+        if (!size.width || !size.height) return null;
+        const small = image.resize({ width: 9, height: 8, quality: 'good' });
+        const bitmap = small.toBitmap();
+        if (bitmap.length < 9 * 8 * 4) return null;
+        const gray: number[] = [];
+        for (let index = 0; index < 9 * 8; index++) {
+          const blue = bitmap[index * 4];
+          const green = bitmap[index * 4 + 1];
+          const red = bitmap[index * 4 + 2];
+          gray.push(0.114 * blue + 0.587 * green + 0.299 * red);
+        }
+        let bits = 0n;
+        for (let y = 0; y < 8; y++) {
+          for (let x = 0; x < 8; x++) {
+            bits = (bits << 1n) | (gray[y * 9 + x] > gray[y * 9 + x + 1] ? 1n : 0n);
+          }
+        }
+        return bits.toString(16).padStart(16, '0');
+      } catch {
+        return null;
+      }
+    },
+    // Installed apps are recorded so a later scan can recognise data of apps since removed.
+    leftoverContext: async () => {
+      const installed = await system.getApps().catch(() => []);
+      const previous = store
+        .getKnownApps()
+        .filter(
+          (app) =>
+            !installed.some(
+              (current) =>
+                appIdentity(app.name, app.publisher) ===
+                appIdentity(current.name, current.publisher),
+            ),
+        );
+      store.rememberApps(installed);
+      return { installed, previous };
+    },
+  },
+);
 let latest: Snapshot | null = null;
 const recentSamples: Snapshot[] = [];
 let sampling: Promise<Snapshot> | null = null;
@@ -53,6 +109,36 @@ function appIcon(): string {
   const built = path.join(app.getAppPath(), 'dist', 'burrow.png');
   return existsSync(built) ? built : path.join(app.getAppPath(), 'public', 'burrow.png');
 }
+/** Main-process text follows the saved preference, or the Windows display language by default. */
+function currentI18n(): I18n {
+  let systemLocale: string | undefined;
+  try {
+    systemLocale = app.getSystemLocale?.() || app.getLocale();
+  } catch {
+    systemLocale = undefined;
+  }
+  return createI18n(resolveLanguage(store?.getSettings().language ?? 'system', systemLocale));
+}
+function trayTooltip(value: I18n): string {
+  return latest
+    ? value.t('tray.tooltip', {
+        cpu: latest.cpu.usage.toFixed(0),
+        memory: latest.memory.percent.toFixed(0),
+      })
+    : 'Burrow';
+}
+function refreshTray(): void {
+  if (!tray) return;
+  const value = currentI18n();
+  tray.setToolTip(trayTooltip(value));
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: value.t('tray.open'), click: showWindow },
+      { type: 'separator' },
+      { label: value.t('tray.quit'), click: () => app.quit() },
+    ]),
+  );
+}
 function rememberRoot(root: string): void {
   authorizedRoots.add(path.resolve(root));
   while (authorizedRoots.size > 32) authorizedRoots.delete(authorizedRoots.values().next().value!);
@@ -63,6 +149,9 @@ function within(file: string, root: string): boolean {
     relative === '' ||
     (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
   );
+}
+function appIdentity(name: string, publisher: string): string {
+  return `${name.trim().toLowerCase()}|${publisher.trim().toLowerCase()}`;
 }
 function localPath(value: unknown): string {
   const file = textArg(value);
@@ -106,9 +195,7 @@ async function sample(): Promise<Snapshot> {
       store.addSnapshot(snapshot);
       if (mainWindow && !mainWindow.isDestroyed())
         mainWindow.webContents.send('burrow:snapshot', snapshot);
-      tray?.setToolTip(
-        `Burrow · CPU ${snapshot.cpu.usage.toFixed(0)}% · Memory ${snapshot.memory.percent.toFixed(0)}%`,
-      );
+      tray?.setToolTip(trayTooltip(currentI18n()));
       return snapshot;
     })
     .finally(() => {
@@ -170,7 +257,7 @@ async function confirm(
     title,
     message,
     detail,
-    buttons: ['Cancel', button],
+    buttons: [currentI18n().t('common.cancel'), button],
     defaultId: 0,
     cancelId: 0,
     noLink: true,
@@ -204,8 +291,12 @@ function registerIPC() {
       settings.retentionDays > 90
     )
       throw new Error('Invalid settings');
-    const saved = await store.saveSettings(settings);
+    const saved = await store.saveSettings({
+      ...settings,
+      language: normalizeLanguagePreference(settings.language),
+    });
     scheduleSample();
+    refreshTray();
     return saved;
   });
   handle('choose-folder', async () => {
@@ -214,7 +305,7 @@ function registerIPC() {
     choosingFolder = true;
     try {
       const result = await dialog.showOpenDialog(mainWindow, {
-        title: 'Choose a folder to scan',
+        title: currentI18n().t('dialog.chooseFolderTitle'),
         properties: ['openDirectory'],
       });
       if (result.canceled || !result.filePaths[0]) return null;
@@ -226,10 +317,18 @@ function registerIPC() {
     }
   });
   handle('scan', (kind: ScanKind, root?: string) => {
-    if (!['clean', 'purge', 'installers', 'analyze', 'duplicates'].includes(kind))
+    if (!['clean', 'purge', 'installers', 'analyze', 'duplicates', 'leftovers', 'photos'].includes(kind))
       throw new Error('Unknown scan kind');
     if (kind === 'clean' && root !== undefined)
       throw new Error('Temporary file cleanup uses only your user temporary folder.');
+    if (kind === 'leftovers' && root !== undefined)
+      throw new Error('Leftover discovery uses only your application-data folders.');
+    if (
+      kind === 'photos' &&
+      root === undefined &&
+      !existsSync(path.join(os.homedir(), 'Pictures'))
+    )
+      throw new Error(currentI18n().t('scan.picturesMissing'));
     if (root !== undefined) {
       root = localPath(root);
       if (![...authorizedRoots].some((approved) => within(root!, approved)))
@@ -245,9 +344,15 @@ function registerIPC() {
         revealedPaths.clear();
         revealedPaths.add(path.resolve(result.root));
         for (const item of result.entries) revealedPaths.add(path.resolve(item.path));
+        const text = currentI18n();
         store.addActivity({
-          title: `${kind.charAt(0).toUpperCase() + kind.slice(1)} scan`,
-          detail: `${result.entries.length} results in ${result.root}${result.truncated ? ' · scan limit reached' : ''}${result.skipped ? ` · ${result.skipped} skipped` : ''}`,
+          title: text.t(`activity.scanTitle.${kind}`),
+          detail: text.tp('activity.scanDetail', result.entries.length, {
+            n: result.entries.length,
+            root: result.root,
+            truncated: result.truncated ? text.t('activity.scanTruncated') : '',
+            skipped: result.skipped ? text.t('activity.scanSkipped', { n: result.skipped }) : '',
+          }),
           status: result.cancelled
             ? 'cancelled'
             : result.truncated || result.skipped
@@ -257,9 +362,10 @@ function registerIPC() {
         });
         return result;
       } catch (error) {
+        const text = currentI18n();
         store.addActivity({
-          title: 'Scan failed',
-          detail: error instanceof Error ? error.message : 'Unknown error',
+          title: text.t('activity.scanFailedTitle'),
+          detail: error instanceof Error ? error.message : text.t('activity.unknownError'),
           status: 'error',
           bytes: 0,
         });
@@ -275,6 +381,7 @@ function registerIPC() {
     if (process.platform !== 'win32')
       throw new Error('Recycling is enabled only in the Windows desktop app.');
     textArg(scanId, 100);
+    const text = currentI18n();
     return runOperation('recycle', () =>
       recycleReviewed(scanId, ids, {
         scanner,
@@ -285,19 +392,24 @@ function registerIPC() {
             .join('\n');
           const duplicateNote =
             scanner.getResult(scanId)?.kind === 'duplicates'
-              ? '\nAn unselected matching copy will be checked before each move.'
+              ? text.t('confirm.recycle.duplicateNote')
+              : '';
+          const more =
+            selected.length > 12
+              ? text.t('confirm.recycle.more', { n: selected.length - 12 })
               : '';
           return confirm(
-            'Review cleanup',
-            `Move ${selected.length} selected item${selected.length === 1 ? '' : 's'} to the Recycle Bin?`,
-            `${review}${selected.length > 12 ? `\n… and ${selected.length - 12} more selected items.` : ''}\n\nSpace is freed only after you empty the Recycle Bin. Files that changed since the scan will be skipped.${duplicateNote}`,
-            'Move to Recycle Bin',
+            text.t('confirm.recycle.title'),
+            text.tp('confirm.recycle.message', selected.length, { n: selected.length }),
+            text.t('confirm.recycle.detail', { review, more, duplicateNote }),
+            text.t('confirm.recycle.button'),
           );
         },
         trash: (file) => shell.trashItem(file),
         record: (entry) => store.addActivity(entry),
         flush: () => store.flush(),
         shouldStop: () => stopRequested || quitting,
+        text,
       }),
     );
   });
@@ -313,7 +425,20 @@ function registerIPC() {
       throw new Error('The file path changed after the scan. Scan again.');
     shell.showItemInFolder(checked);
   });
-  handle('apps', () => system.getApps());
+  handle('thumbnail', async (file: string) => {
+    const checked = localPath(file);
+    if (!revealedPaths.has(checked))
+      throw new Error('Only images from the scanned result can be previewed.');
+    if ((await lstat(checked)).size > 40 * 1024 * 1024) return null;
+    const image = nativeImage.createFromPath(checked);
+    if (image.isEmpty()) return null;
+    return image.resize({ width: 128, quality: 'good' }).toDataURL();
+  });
+  handle('apps', async () => {
+    const apps = await system.getApps();
+    store.rememberApps(apps);
+    return apps;
+  });
   handle('apps-settings', async () => {
     if (process.platform !== 'win32')
       throw new Error('Installed Apps settings are available on Windows.');
@@ -321,24 +446,70 @@ function registerIPC() {
   });
   handle('ports', () => system.getPorts());
   handle('diagnose', () => system.diagnose());
-  handle('optimize', (action: string) => {
-    if (action !== 'flush-dns') throw new Error('Unknown maintenance action');
+  handle('checkup', () => {
+    if (process.platform !== 'win32')
+      throw new Error('System checkup is available on Windows.');
+    return runOperation('scan', async (): Promise<CheckupResult> => {
+      const text = currentI18n();
+      try {
+        const preview = await scanner.scan('clean', undefined, (progress) => {
+          if (mainWindow && !mainWindow.isDestroyed())
+            mainWindow.webContents.send('burrow:scan-progress', progress);
+        });
+        const [facts, diagnostics] = await Promise.all([system.getFacts(), system.diagnose()]);
+        const result: CheckupResult = {
+          timestamp: Date.now(),
+          tempBytes: preview.totalBytes,
+          tempCount: preview.entries.length,
+          tempTruncated: preview.truncated,
+          startupCount: facts.startupCount,
+          isAdmin: facts.isAdmin,
+          diagnostics,
+        };
+        store.addActivity({
+          title: text.t('activity.checkup.title'),
+          detail: text.tp('activity.checkup.detail', preview.entries.length, {
+            n: preview.entries.length,
+            bytes: preview.totalBytes,
+          }),
+          status: preview.cancelled ? 'cancelled' : 'success',
+          bytes: preview.totalBytes,
+        });
+        return result;
+      } catch (error) {
+        store.addActivity({
+          title: text.t('activity.checkup.failedTitle'),
+          detail: error instanceof Error ? error.message : text.t('activity.unknownError'),
+          status: 'error',
+          bytes: 0,
+        });
+        throw error;
+      } finally {
+        await store.flush().catch(() => undefined);
+      }
+    });
+  });
+  handle('optimize', (action: OptimizeAction) => {
+    if (!(OPTIMIZE_ACTIONS as readonly string[]).includes(action))
+      throw new Error('Unknown maintenance action');
     if (process.platform !== 'win32')
       throw new Error('Windows maintenance is available on Windows.');
     return runOperation('optimize', async () => {
+      const text = currentI18n();
+      const key = `optimize.action.${action}`;
       try {
         if (
           !(await confirm(
-            'Review maintenance',
-            'Flush the Windows DNS cache?',
-            'Windows will resolve addresses again as apps reconnect. No personal files will be changed.',
-            'Flush DNS cache',
+            text.t('confirm.optimize.title'),
+            text.t(`${key}.confirm`),
+            text.t(`${key}.confirmDetail`),
+            text.t(`${key}.name`),
           ))
         )
-          return 'Cancelled. No changes were made.';
-        const result = await system.optimize(action);
+          return text.t('optimize.cancelled');
+        const result = (await system.optimize(action)).trim() || text.t(`${key}.done`);
         store.addActivity({
-          title: 'DNS cache refreshed',
+          title: text.t('activity.optimize.doneTitle', { name: text.t(`${key}.name`) }),
           detail: result,
           status: 'success',
           bytes: 0,
@@ -346,8 +517,8 @@ function registerIPC() {
         return result;
       } catch (error) {
         store.addActivity({
-          title: 'DNS refresh failed',
-          detail: error instanceof Error ? error.message : 'Unknown error',
+          title: text.t('activity.optimize.failedTitleAction', { name: text.t(`${key}.name`) }),
+          detail: error instanceof Error ? error.message : text.t('activity.unknownError'),
           status: 'error',
           bytes: 0,
         });
@@ -417,7 +588,7 @@ function showWindow() {
   if (!mainWindow)
     void createWindow().catch((error) =>
       dialog.showErrorBox(
-        'Burrow could not open',
+        currentI18n().t('dialog.error.open'),
         error instanceof Error ? error.message : String(error),
       ),
     );
@@ -440,11 +611,12 @@ async function prepareQuit(): Promise<void> {
     quitting = false;
     if (store) scheduleSample();
     showWindow();
+    const text = currentI18n();
     const detail =
       drained.status === 'timeout'
-        ? 'Windows is still finishing an operation or Burrow is saving its receipt. Burrow will stay open so the result can be recorded. No further items will be moved. Try quitting again after it finishes.'
-        : 'Burrow could not save its latest activity. It will stay open so the receipt can be retried. Check that the app data folder is writable, then try quitting again.';
-    dialog.showErrorBox('Burrow is still finishing up', detail);
+        ? text.t('dialog.quittingTimeout')
+        : text.t('dialog.quittingSaveFailed');
+    dialog.showErrorBox(text.t('dialog.quittingTitle'), detail);
     return;
   }
   quitReady = true;
@@ -498,13 +670,7 @@ else {
         const icon = source.resize({ width: 20, height: 20 });
         tray = new Tray(icon);
         tray.setToolTip('Burrow');
-        tray.setContextMenu(
-          Menu.buildFromTemplate([
-            { label: 'Open Burrow', click: showWindow },
-            { type: 'separator' },
-            { label: 'Quit Burrow', click: () => app.quit() },
-          ]),
-        );
+        refreshTray();
         tray.on('click', showWindow);
       } catch {
         tray = null;
@@ -522,7 +688,7 @@ else {
     })
     .catch((error) => {
       dialog.showErrorBox(
-        'Burrow could not start',
+        currentI18n().t('dialog.error.start'),
         error instanceof Error ? error.message : String(error),
       );
       app.quit();

@@ -187,13 +187,25 @@ function Invoke-MoleCommand {
 
     # Execute the command script with arguments using splatting
     # This properly handles switch parameters passed as strings
-    $argCount = if ($null -eq $Arguments) { 0 } else { @($Arguments).Count }
+    # Note: `@($null)` yields a one-element array holding $null, which after the
+    # [string[]] cast would become a stray empty positional argument ("''") and
+    # make the command script fail with "A positional parameter cannot be found
+    # that accepts argument ''." Filter nulls out before counting/binding.
+    $argumentList = @()
+    if ($null -ne $Arguments) {
+        foreach ($candidate in $Arguments) {
+            if ($null -ne $candidate) {
+                $argumentList += $candidate
+            }
+        }
+    }
+    $argCount = $argumentList.Count
     if ($argCount -gt 0) {
         # Build a hashtable for splatting
         $splatParams = @{}
         $positionalArgs = @()
 
-        foreach ($arg in $Arguments) {
+        foreach ($arg in $argumentList) {
             # Remove surrounding quotes if present
             $cleanArg = $arg.Trim("'`"")
 
@@ -293,7 +305,7 @@ function Main {
         $validCommands = @("clean", "uninstall", "analyze", "status", "optimize", "update", "remove", "purge")
 
         if ($effectiveCommand -in $validCommands) {
-            $effectiveCommandArgs = @($CommandArgs)
+            $effectiveCommandArgs = if ($null -eq $CommandArgs) { @() } else { @($CommandArgs) }
             if ($effectiveShowHelp) {
                 $effectiveCommandArgs = @("-ShowHelp") + $effectiveCommandArgs
             }

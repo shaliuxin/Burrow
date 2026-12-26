@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using BurrowWin.Models;
 using BurrowWin.Services;
+using BurrowWin.Localization;
 
 namespace BurrowWin.ViewModels;
 
@@ -39,19 +40,19 @@ public partial class AnalyzeViewModel : ViewModelBase
     private string rootPath;
 
     [ObservableProperty]
-    private string summary = "Ready to analyze a folder";
+    private string summary = Loc.T("Analyze_Ready");
 
     [ObservableProperty]
-    private string breadcrumbText = "Home";
+    private string breadcrumbText = Loc.T("Analyze_Home");
 
     [ObservableProperty]
-    private string scanStatusText = "Not scanned";
+    private string scanStatusText = Loc.T("Analyze_NotScanned");
 
     [ObservableProperty]
-    private string totalItemCountText = "0 items";
+    private string totalItemCountText = Loc.F("Analyze_Items", 0);
 
     [ObservableProperty]
-    private string analyzeOverviewText = "0 items · Not scanned";
+    private string analyzeOverviewText = Loc.F("Analyze_Overview", Loc.F("Analyze_Items", 0), Loc.T("Analyze_NotScanned"));
 
     [ObservableProperty]
     private bool hasScanResult;
@@ -63,7 +64,7 @@ public partial class AnalyzeViewModel : ViewModelBase
     private bool isBusy;
 
     [ObservableProperty]
-    private string totalSize = "Not scanned";
+    private string totalSize = Loc.T("Analyze_NotScanned");
 
     [ObservableProperty]
     private double treemapCanvasWidth = DefaultTreemapWidth;
@@ -91,10 +92,10 @@ public partial class AnalyzeViewModel : ViewModelBase
         _lastScanResult = null;
         HasScanResult = false;
         CanShowTreemap = false;
-        ScanStatusText = "Scanning";
-        TotalSize = "Scanning";
-        TotalItemCountText = "0 items";
-        AnalyzeOverviewText = "0 items · Scanning";
+        ScanStatusText = Loc.T("Analyze_Scanning");
+        TotalSize = Loc.T("Analyze_Scanning");
+        TotalItemCountText = Loc.F("Analyze_Items", 0);
+        AnalyzeOverviewText = Loc.F("Analyze_Overview", Loc.F("Analyze_Items", 0), Loc.T("Analyze_Scanning"));
         OnPropertyChanged(nameof(OutputText));
 
         try
@@ -115,9 +116,9 @@ public partial class AnalyzeViewModel : ViewModelBase
 
                 var itemCount = CountNodes(result.Children);
                 TotalSize = result.SizeText;
-                TotalItemCountText = $"{itemCount} items";
-                AnalyzeOverviewText = $"{itemCount} items · {result.SizeText}";
-                ScanStatusText = $"{result.SizeText} in {itemCount} items";
+                TotalItemCountText = Loc.F("Analyze_Items", itemCount);
+                AnalyzeOverviewText = Loc.F("Analyze_Overview", Loc.F("Analyze_Items", itemCount), result.SizeText);
+                ScanStatusText = Loc.F("Analyze_SizeInItems", result.SizeText, itemCount);
                 BreadcrumbText = BuildBreadcrumbText(result.Path);
                 Summary = AnalyzeOverviewText;
                 HasScanResult = true;
@@ -127,9 +128,9 @@ public partial class AnalyzeViewModel : ViewModelBase
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException or OperationCanceledException)
         {
             Summary = ex.Message;
-            ScanStatusText = "Scan failed";
-            TotalSize = "Not scanned";
-            AnalyzeOverviewText = "0 items · Not scanned";
+            ScanStatusText = Loc.T("Analyze_ScanFailed");
+            TotalSize = Loc.T("Analyze_NotScanned");
+            AnalyzeOverviewText = Loc.F("Analyze_Overview", Loc.F("Analyze_Items", 0), Loc.T("Analyze_NotScanned"));
             HasScanResult = false;
             CanShowTreemap = false;
             AppendOutput(ex.Message);
@@ -186,8 +187,8 @@ public partial class AnalyzeViewModel : ViewModelBase
         {
             var result = await _moleEngineService.ExecuteCommandAsync("--version", AppendOutput);
             Summary = result.Succeeded
-                ? "Mole engine is present; this page uses a native non-interactive tree fallback because Mole analyze is an interactive TUI"
-                : $"Mole engine check failed with exit code {result.ExitCode}; native tree fallback remains available";
+                ? Loc.T("Analyze_EnginePresent")
+                : Loc.F("Analyze_EngineCheckFailed", result.ExitCode);
         }
         finally
         {
@@ -239,7 +240,7 @@ public partial class AnalyzeViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            return "Home";
+            return Loc.T("Analyze_Home");
         }
 
         try
@@ -250,15 +251,15 @@ public partial class AnalyzeViewModel : ViewModelBase
             var fullProfilePath = Path.GetFullPath(profilePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             if (string.Equals(fullPath, fullProfilePath, StringComparison.OrdinalIgnoreCase))
             {
-                return "Home";
+                return Loc.T("Analyze_Home");
             }
 
             var name = Path.GetFileName(fullPath);
-            return string.IsNullOrWhiteSpace(name) ? fullPath : $"Home > {name}";
+            return string.IsNullOrWhiteSpace(name) ? fullPath : Loc.F("Analyze_HomeBreadcrumb", name);
         }
         catch
         {
-            return "Home";
+            return Loc.T("Analyze_Home");
         }
     }
 }

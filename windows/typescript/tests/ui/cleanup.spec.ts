@@ -56,6 +56,7 @@ async function desktop(
         sampleInterval: 3,
         retentionDays: 30,
         minimizeToTray: true,
+        language: 'system' as const,
       };
       const api: BurrowAPI = {
         mode: 'desktop',
@@ -132,6 +133,16 @@ async function desktop(
         getPorts: async () => [],
         diagnose: async () => [],
         optimize: async () => '',
+        checkup: async () => ({
+          timestamp: Date.now(),
+          tempBytes: 0,
+          tempCount: 0,
+          tempTruncated: false,
+          startupCount: 0,
+          isAdmin: false,
+          diagnostics: [],
+        }),
+        thumbnail: async () => null,
         windowAction: async () => {},
         onSnapshot: (receive) => {
           listeners.add(receive);

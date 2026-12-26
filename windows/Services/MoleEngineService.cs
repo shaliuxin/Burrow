@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using BurrowWin.Models;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Services;
 
@@ -11,6 +13,11 @@ public sealed class MoleEngineService : IMoleEngineService
 
     private readonly IMoleEngineProbe _engineProbe;
     private readonly IOperationHistoryService? _operationHistoryService;
+
+    static MoleEngineService()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    }
 
     public MoleEngineService(IMoleEngineProbe engineProbe, IOperationHistoryService? operationHistoryService = null)
     {
@@ -89,7 +96,7 @@ public sealed class MoleEngineService : IMoleEngineService
                 var failedStart = new MoleCommandResult(
                     127,
                     string.Empty,
-                    "Mole process could not be started.",
+                    Loc.T("Engine_StartFailed"),
                     false,
                     TimeSpan.Zero);
                 await RecordHistoryAsync(arguments, failedStart, "mole").ConfigureAwait(false);
@@ -163,7 +170,7 @@ public sealed class MoleEngineService : IMoleEngineService
         output = NormalizeHistoryText(output);
         if (output.Length == 0)
         {
-            return result.Succeeded ? "Command completed" : "Command failed without output";
+            return result.Succeeded ? Loc.T("Engine_CommandCompleted") : Loc.T("Engine_CommandFailedNoOutput");
         }
 
         return output.Length <= 240 ? output : output[..240];
@@ -224,8 +231,8 @@ public sealed class MoleEngineService : IMoleEngineService
             RedirectStandardError = true,
             CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(engine.Path!) ?? AppContext.BaseDirectory,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
+            StandardOutputEncoding = ResolveOutputEncoding(),
+            StandardErrorEncoding = ResolveOutputEncoding()
         };
 
         startInfo.Environment["NO_COLOR"] = "1";
@@ -268,6 +275,23 @@ public sealed class MoleEngineService : IMoleEngineService
         return startInfo;
     }
 
+    [DllImport("kernel32.dll")]
+    private static extern uint GetOEMCP();
+
+    private static Encoding ResolveOutputEncoding()
+    {
+        // Console tools write in the console's OEM code page (GBK on Simplified Chinese
+        // Windows); decoding those bytes as UTF-8 turns the arrow glyph into U+FFFD.
+        try
+        {
+            return Encoding.GetEncoding((int)GetOEMCP());
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or DllNotFoundException or EntryPointNotFoundException)
+        {
+            return Encoding.UTF8;
+        }
+    }
+
     private MoleEngineAvailability ResolveEngine()
     {
         foreach (var candidate in _engineProbe.GetCandidatePaths())
@@ -288,13 +312,13 @@ public sealed class MoleEngineService : IMoleEngineService
             false,
             null,
             MoleEngineKind.Missing,
-            "Mole engine was not found. Add Assets\\mo.exe, Assets\\Mole\\mole.ps1, or install Mole so `mo` is on PATH.");
+            Loc.T("Engine_NotFound"));
     }
 
     private static MoleEngineAvailability Available(string path)
     {
         var kind = GetKind(path);
-        return new MoleEngineAvailability(true, path, kind, $"Mole engine resolved at {path}");
+        return new MoleEngineAvailability(true, path, kind, Loc.F("Engine_Resolved", path));
     }
 
     private static MoleEngineKind GetKind(string path)

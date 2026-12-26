@@ -23,6 +23,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\Localization\Loc.cs" Link="Production\Localization\Loc.cs" />
+    <Compile Include="..\..\Localization\LocLabels.cs" Link="Production\Localization\LocLabels.cs" />
+    <EmbeddedResource Include="..\..\Localization\Strings.en.json" LogicalName="BurrowWin.Localization.Strings.en.json" WithCulture="false" Link="Production\Localization\Strings.en.json" />
+    <EmbeddedResource Include="..\..\Localization\Strings.zh-Hans.json" LogicalName="BurrowWin.Localization.Strings.zh-Hans.json" WithCulture="false" Link="Production\Localization\Strings.zh-Hans.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="..\..\Models\CleanupPreviewItem.cs" Link="Production\Models\CleanupPreviewItem.cs" />
     <Compile Include="..\..\Models\BurrowEnvelope.cs" Link="Production\Models\BurrowEnvelope.cs" />
     <Compile Include="..\..\Models\BurrowSettings.cs" Link="Production\Models\BurrowSettings.cs" />

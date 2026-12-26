@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:BurrowWin.Localization"
     xmlns:models="using:BurrowWin.Models"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     Background="{StaticResource BurrowBackgroundGreenBrush}"
@@ -23,7 +24,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="18">
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Purge" />
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" loc:LocalizedText.Key="Purge_Title" />
                 <TextBlock
                     VerticalAlignment="Center"
                     FontFamily="{StaticResource BurrowMonoFont}"
@@ -45,7 +46,7 @@
                 </Button>
                 <Button
                     Command="{Binding PreviewCommand}"
-                    Content="Rescan"
+                    loc:LocalizedText.Key="Purge_Rescan"
                     IsEnabled="{Binding CanStartOperation}"
                     Style="{StaticResource BurrowSecondaryPillButtonStyle}" />
             </StackPanel>
@@ -190,34 +191,34 @@
                 Grid.Column="1"
                 Margin="0,0,12,0"
                 Command="{Binding CancelCommand}"
-                Content="Cancel"
+                loc:LocalizedText.Key="Common_Cancel"
                 IsEnabled="{Binding CanCancel}"
                 Style="{StaticResource BurrowSecondaryPillButtonStyle}" />
             <Button
                 Grid.Column="2"
                 Margin="0,0,12,0"
                 Command="{Binding ClearSelectionCommand}"
-                Content="clear"
+                loc:LocalizedText.Key="Common_ClearSelection"
                 IsEnabled="{Binding CanStartOperation}"
                 Style="{StaticResource BurrowSecondaryPillButtonStyle}" />
             <Button
                 Grid.Column="3"
                 Margin="0,0,12,0"
                 Command="{Binding SelectAllCommand}"
-                Content="select all"
+                loc:LocalizedText.Key="Common_SelectAll"
                 IsEnabled="{Binding CanStartOperation}"
                 Style="{StaticResource BurrowSecondaryPillButtonStyle}" />
             <Button
                 Grid.Column="4"
                 Margin="0,0,12,0"
                 Command="{Binding PreviewCommand}"
-                Content="Preview"
+                loc:LocalizedText.Key="Common_Preview"
                 IsEnabled="{Binding CanStartOperation}"
                 Style="{StaticResource BurrowSecondaryPillButtonStyle}" />
             <Button
                 Grid.Column="5"
                 Click="RemoveButton_Click"
-                Content="Remove"
+                loc:LocalizedText.Key="Common_Remove"
                 IsEnabled="{Binding CanRemove}"
                 Style="{StaticResource BurrowPillButtonStyle}" />
         </Grid>

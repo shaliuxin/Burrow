@@ -49,6 +49,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Localization\Strings.en.json" LogicalName="BurrowWin.Localization.Strings.en.json" WithCulture="false" />
+    <EmbeddedResource Include="Localization\Strings.zh-Hans.json" LogicalName="BurrowWin.Localization.Strings.zh-Hans.json" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
 
@@ -133,7 +138,7 @@
     <MSBuild
       Projects="$(McpStdioProject)"
       Targets="Restore;Build"
-      Properties="Configuration=$(Configuration);Platform=AnyCPU;RuntimeIdentifier=" />
+      Properties="Configuration=$(Configuration);Platform=AnyCPU;RuntimeIdentifier=;SelfContained=false" />
   </Target>
 
   <Target Name="CopyMoleShimToOutput" AfterTargets="Build" Condition="Exists('$(MoleShimOutputDir)mo.exe')">

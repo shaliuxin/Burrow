@@ -4,8 +4,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:BurrowWin.Localization"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    Title="Burrow HUD"
     mc:Ignorable="d">
 
     <Grid
@@ -55,7 +55,7 @@
                     <TextBlock
                         Foreground="{StaticResource BurrowGoldBrush}"
                         Style="{StaticResource BurrowLabelTextStyle}"
-                        Text="HEALTH" />
+                        loc:LocalizedText.Key="Dashboard_Health" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <TextBlock
                             FontSize="42"
@@ -98,7 +98,7 @@
 
             <Border Padding="14" Style="{StaticResource BurrowCardBorderStyle}">
                 <StackPanel Spacing="8">
-                    <TextBlock Foreground="{StaticResource BurrowGreenBrush}" Style="{StaticResource BurrowLabelTextStyle}" Text="CPU" />
+                    <TextBlock Foreground="{StaticResource BurrowGreenBrush}" Style="{StaticResource BurrowLabelTextStyle}" loc:LocalizedText.Key="Common_Cpu" />
                     <TextBlock FontSize="28" FontWeight="SemiBold" Text="{Binding CpuText}" />
                 </StackPanel>
             </Border>
@@ -107,7 +107,7 @@
                 Padding="14"
                 Style="{StaticResource BurrowCardBorderStyle}">
                 <StackPanel Spacing="8">
-                    <TextBlock Foreground="{StaticResource BurrowGoldBrush}" Style="{StaticResource BurrowLabelTextStyle}" Text="MEMORY" />
+                    <TextBlock Foreground="{StaticResource BurrowGoldBrush}" Style="{StaticResource BurrowLabelTextStyle}" loc:LocalizedText.Key="Dashboard_Memory" />
                     <TextBlock FontSize="28" FontWeight="SemiBold" Text="{Binding MemoryText}" />
                 </StackPanel>
             </Border>
@@ -116,7 +116,7 @@
                 Padding="14"
                 Style="{StaticResource BurrowCardBorderStyle}">
                 <StackPanel Spacing="8">
-                    <TextBlock Foreground="{StaticResource BurrowRedBrush}" Style="{StaticResource BurrowLabelTextStyle}" Text="DISK" />
+                    <TextBlock Foreground="{StaticResource BurrowRedBrush}" Style="{StaticResource BurrowLabelTextStyle}" loc:LocalizedText.Key="Dashboard_Disk" />
                     <TextBlock FontSize="28" FontWeight="SemiBold" Text="{Binding DiskText}" />
                 </StackPanel>
             </Border>
@@ -126,7 +126,7 @@
                 Padding="14"
                 Style="{StaticResource BurrowCardBorderStyle}">
                 <StackPanel Spacing="8">
-                    <TextBlock Foreground="{StaticResource BurrowBlueBrush}" Style="{StaticResource BurrowLabelTextStyle}" Text="NETWORK" />
+                    <TextBlock Foreground="{StaticResource BurrowBlueBrush}" Style="{StaticResource BurrowLabelTextStyle}" loc:LocalizedText.Key="Dashboard_Network" />
                     <TextBlock
                         FontFamily="{StaticResource BurrowMonoFont}"
                         FontSize="13"
@@ -146,11 +146,11 @@
                     <TextBlock
                         Foreground="{StaticResource BurrowGoldBrush}"
                         Style="{StaticResource BurrowLabelTextStyle}"
-                        Text="ACTIVITY" />
+                        loc:LocalizedText.Key="Hud_ActivityHeader" />
                     <Button
                         Grid.Column="1"
                         Click="NavigationButton_Click"
-                        Content="Activity"
+                        loc:LocalizedText.Key="Common_Activity"
                         Style="{StaticResource BurrowSecondaryPillButtonStyle}"
                         Tag="activity" />
                 </Grid>
@@ -178,7 +178,7 @@
             <TextBlock
                 Foreground="{StaticResource BurrowMutedBrush}"
                 Style="{StaticResource BurrowLabelTextStyle}"
-                Text="TOP PROCESSES" />
+                loc:LocalizedText.Key="Hud_TopProcesses" />
             <ListView
                 Grid.Row="1"
                 MaxHeight="150"
@@ -223,12 +223,12 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Button Click="NavigationButton_Click" Content="Status" Style="{StaticResource BurrowPillButtonStyle}" Tag="status" />
-                <Button Grid.Column="1" Click="NavigationButton_Click" Content="Clean" Style="{StaticResource BurrowSecondaryPillButtonStyle}" Tag="clean" />
-                <Button Grid.Column="2" Click="NavigationButton_Click" Content="Optimize" Style="{StaticResource BurrowSecondaryPillButtonStyle}" Tag="optimize" />
-                <Button Grid.Row="1" Click="NavigationButton_Click" Content="History" Style="{StaticResource BurrowSecondaryPillButtonStyle}" Tag="history" />
-                <Button Grid.Row="1" Grid.Column="1" Click="NavigationButton_Click" Content="Activity" Style="{StaticResource BurrowSecondaryPillButtonStyle}" Tag="activity" />
-                <Button Grid.Row="1" Grid.Column="2" Click="NavigationButton_Click" Content="Settings" Style="{StaticResource BurrowSecondaryPillButtonStyle}" Tag="settings" />
+                <Button Click="NavigationButton_Click" loc:LocalizedText.Key="Common_Status" Style="{StaticResource BurrowPillButtonStyle}" Tag="status" />
+                <Button Grid.Column="1" Click="NavigationButton_Click" loc:LocalizedText.Key="Common_Clean" Style="{StaticResource BurrowSecondaryPillButtonStyle}" Tag="clean" />
+                <Button Grid.Column="2" Click="NavigationButton_Click" loc:LocalizedText.Key="Common_Optimize" Style="{StaticResource BurrowSecondaryPillButtonStyle}" Tag="optimize" />
+                <Button Grid.Row="1" Click="NavigationButton_Click" loc:LocalizedText.Key="Common_History" Style="{StaticResource BurrowSecondaryPillButtonStyle}" Tag="history" />
+                <Button Grid.Row="1" Grid.Column="1" Click="NavigationButton_Click" loc:LocalizedText.Key="Common_Activity" Style="{StaticResource BurrowSecondaryPillButtonStyle}" Tag="activity" />
+                <Button Grid.Row="1" Grid.Column="2" Click="NavigationButton_Click" loc:LocalizedText.Key="Common_Settings" Style="{StaticResource BurrowSecondaryPillButtonStyle}" Tag="settings" />
             </Grid>
         </Grid>
     </Grid>

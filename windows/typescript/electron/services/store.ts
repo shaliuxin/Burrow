@@ -7,11 +7,24 @@ import {
   type Settings,
   type Snapshot,
 } from '../../src/shared/contracts';
+import { normalizeLanguagePreference } from '../../src/shared/i18n';
 
 const MAX_HISTORY = 10_080;
 const MAX_ACTIVITY = 300;
+const MAX_KNOWN_APPS = 400;
 const MAX_FILE_BYTES = 24 * 1024 * 1024;
-type State = { version: 1; settings: Settings; history: Snapshot[]; activity: ActivityEntry[] };
+export interface KnownApp {
+  name: string;
+  publisher: string;
+  lastSeen: number;
+}
+type State = {
+  version: 1;
+  settings: Settings;
+  history: Snapshot[];
+  activity: ActivityEntry[];
+  apps: KnownApp[];
+};
 
 export function sanitizeSettings(value: unknown): Settings {
   const raw = value && typeof value === 'object' ? (value as Partial<Settings>) : {};
@@ -27,6 +40,7 @@ export function sanitizeSettings(value: unknown): Settings {
       typeof raw.minimizeToTray === 'boolean'
         ? raw.minimizeToTray
         : DEFAULT_SETTINGS.minimizeToTray,
+    language: normalizeLanguagePreference(raw.language),
   };
 }
 
@@ -37,6 +51,7 @@ export class LocalStore {
     settings: { ...DEFAULT_SETTINGS },
     history: [],
     activity: [],
+    apps: [],
   };
   private pending: Promise<void> = Promise.resolve();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -59,6 +74,9 @@ export class LocalStore {
         : [];
       this.state.activity = Array.isArray(raw.activity)
         ? raw.activity.filter(isActivity).slice(0, MAX_ACTIVITY)
+        : [];
+      this.state.apps = Array.isArray(raw.apps)
+        ? raw.apps.filter(isKnownApp).slice(0, MAX_KNOWN_APPS)
         : [];
       this.prune();
     } catch (error) {
@@ -86,6 +104,32 @@ export class LocalStore {
   }
   getActivity(): ActivityEntry[] {
     return structuredClone(this.state.activity);
+  }
+  /** Apps seen by an inventory scan; lets leftovers distinguish previously installed apps. */
+  getKnownApps(): KnownApp[] {
+    return structuredClone(this.state.apps);
+  }
+  rememberApps(apps: readonly { name: string; publisher: string }[]): void {
+    const now = Date.now();
+    const byKey = new Map(this.state.apps.map((app) => [appKey(app), app]));
+    let changed = false;
+    for (const app of apps.slice(0, MAX_KNOWN_APPS)) {
+      const name = typeof app.name === 'string' ? app.name.trim().slice(0, 512) : '';
+      if (!name) continue;
+      const publisher =
+        typeof app.publisher === 'string' ? app.publisher.trim().slice(0, 512) : '';
+      const key = appKey({ name, publisher });
+      const existing = byKey.get(key);
+      if (!existing || now - existing.lastSeen > 86_400_000) {
+        byKey.set(key, { name, publisher, lastSeen: now });
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    this.state.apps = [...byKey.values()]
+      .sort((a, b) => b.lastSeen - a.lastSeen)
+      .slice(0, MAX_KNOWN_APPS);
+    this.schedule();
   }
   addSnapshot(snapshot: Snapshot): void {
     const last = this.state.history.at(-1);
@@ -208,6 +252,19 @@ function nonnegative(value: unknown): value is number {
 }
 function percentage(value: unknown): value is number {
   return nonnegative(value) && value <= 100;
+}
+function appKey(app: { name: string; publisher: string }): string {
+  return `${app.name.trim().toLowerCase()}|${app.publisher.trim().toLowerCase()}`;
+}
+function isKnownApp(value: unknown): value is KnownApp {
+  if (!value || typeof value !== 'object') return false;
+  const app = value as KnownApp;
+  return (
+    typeof app.name === 'string' &&
+    app.name.trim().length > 0 &&
+    typeof app.publisher === 'string' &&
+    Number.isFinite(app.lastSeen)
+  );
 }
 function isActivity(value: unknown): value is ActivityEntry {
   if (!value || typeof value !== 'object') return false;

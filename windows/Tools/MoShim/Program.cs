@@ -1,10 +1,13 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace BurrowWin.MoShim;
 
 internal static class Program
 {
+    private static readonly Encoding OemEncoding = ResolveOemEncoding();
+
     private static async Task<int> Main(string[] args)
     {
         var shimDirectory = AppContext.BaseDirectory;
@@ -16,6 +19,9 @@ internal static class Program
         }
 
         var powerShellHost = ResolvePowerShellHost();
+        // Windows PowerShell writes its console output in the system OEM code page (GBK on
+        // Simplified Chinese Windows); PowerShell 7 (pwsh) writes UTF-8 when redirected.
+        var childEncoding = IsPwsh(powerShellHost) ? new UTF8Encoding(false) : OemEncoding;
         var startInfo = new ProcessStartInfo
         {
             FileName = powerShellHost,
@@ -23,8 +29,8 @@ internal static class Program
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
+            StandardOutputEncoding = childEncoding,
+            StandardErrorEncoding = childEncoding
         };
 
         startInfo.ArgumentList.Add("-ExecutionPolicy");
@@ -61,6 +67,25 @@ internal static class Program
 
     private static async Task ForwardOutputAsync(Process process)
     {
+        // Re-emit the child's text in the OEM code page, matching what a direct
+        // `powershell -File mole.ps1` or `mo.cmd` run would write to the console. Writing raw
+        // bytes avoids Console.Out falling back to a lossy default encoding that turns the
+        // arrow glyph and CJK text into '?'.
+        var stdoutStream = Console.OpenStandardOutput();
+        var stderrStream = Console.OpenStandardError();
+        var stdoutLock = new object();
+        var stderrLock = new object();
+
+        void Write(Stream stream, object gate, string line)
+        {
+            var bytes = OemEncoding.GetBytes(line + Environment.NewLine);
+            lock (gate)
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush();
+            }
+        }
+
         var stdout = Task.Run(async () =>
         {
             while (!process.HasExited || !process.StandardOutput.EndOfStream)
@@ -68,7 +93,7 @@ internal static class Program
                 var line = await process.StandardOutput.ReadLineAsync().ConfigureAwait(false);
                 if (line is not null)
                 {
-                    Console.Out.WriteLine(line);
+                    Write(stdoutStream, stdoutLock, line);
                 }
             }
         });
@@ -80,12 +105,34 @@ internal static class Program
                 var line = await process.StandardError.ReadLineAsync().ConfigureAwait(false);
                 if (line is not null)
                 {
-                    Console.Error.WriteLine(line);
+                    Write(stderrStream, stderrLock, line);
                 }
             }
         });
 
         await Task.WhenAll(stdout, stderr).ConfigureAwait(false);
+    }
+
+    private static bool IsPwsh(string host)
+    {
+        var name = Path.GetFileNameWithoutExtension(host);
+        return string.Equals(name, "pwsh", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetOEMCP();
+
+    private static Encoding ResolveOemEncoding()
+    {
+        try
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            return Encoding.GetEncoding((int)GetOEMCP());
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or DllNotFoundException or EntryPointNotFoundException)
+        {
+            return Encoding.UTF8;
+        }
     }
 
     private static string ResolvePowerShellHost()
@@ -106,7 +153,6 @@ internal static class Program
                 UseShellExecute = false,
                 CreateNoWindow = true
             });
-
             if (process is null)
             {
                 return null;

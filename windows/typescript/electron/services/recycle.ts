@@ -1,4 +1,5 @@
 import type { ActivityEntry, RecycleResult, ScanEntry } from '../../src/shared/contracts';
+import { createI18n, type I18n } from '../../src/shared/i18n';
 import type { ScanService } from './scanner';
 
 interface RecycleDependencies {
@@ -8,18 +9,21 @@ interface RecycleDependencies {
   record: (entry: Omit<ActivityEntry, 'id' | 'timestamp'>) => unknown;
   flush: () => Promise<void>;
   shouldStop: () => boolean;
+  text?: I18n;
 }
 
 /** Runs the reviewed operation in order, persisting each receipt before moving another item. */
 export async function recycleReviewed(
   scanId: string,
   ids: string[],
-  { scanner, confirm, trash, record, flush, shouldStop }: RecycleDependencies,
+  { scanner, confirm, trash, record, flush, shouldStop, text }: RecycleDependencies,
 ): Promise<RecycleResult> {
+  const { t, tp } = text ?? createI18n('en');
   let recycled = 0;
   const recycledIds: string[] = [];
   let bytes = 0;
   const failures: string[] = [];
+  let saveFailureNoted = false;
   let selected: ScanEntry[];
   try {
     selected = await scanner.validateRecycle(scanId, ids);
@@ -31,8 +35,11 @@ export async function recycleReviewed(
     return { recycled, recycledIds, bytes, failures, cancelled: true };
 
   record({
-    title: 'Recycle operation started',
-    detail: `${selected.length} selected items in ${scanner.getResult(scanId)?.root ?? 'the scanned folder'}`,
+    title: t('activity.recycle.startTitle'),
+    detail: tp('activity.recycle.startDetail', selected.length, {
+      n: selected.length,
+      root: scanner.getResult(scanId)?.root ?? t('activity.recycle.scannedFolder'),
+    }),
     status: 'partial',
     bytes: 0,
   });
@@ -48,16 +55,18 @@ export async function recycleReviewed(
       recycledIds.push(item.id);
       bytes += checked.bytes;
       record({
-        title: 'Moved to Recycle Bin',
+        title: t('activity.recycle.movedTitle'),
         detail: checked.path,
         status: 'success',
         bytes: checked.bytes,
       });
     } catch (error) {
       if (shouldStop()) break;
-      failures.push(`${item.name}: ${error instanceof Error ? error.message : 'Recycle failed'}`);
+      failures.push(
+        `${item.name}: ${error instanceof Error ? error.message : t('activity.recycle.failedFallback')}`,
+      );
       record({
-        title: 'Item could not be recycled',
+        title: t('activity.recycle.itemFailedTitle'),
         detail: failures.at(-1)!,
         status: 'error',
         bytes: 0,
@@ -67,24 +76,27 @@ export async function recycleReviewed(
     try {
       await flush();
     } catch {
-      failures.push(
-        'Activity could not be saved. The operation stopped; review the moved items before retrying.',
-      );
+      failures.push(t('activity.recycle.saveStopped'));
+      saveFailureNoted = true;
       break;
     }
   }
   const cancelled = shouldStop();
   record({
-    title: 'Moved items to Recycle Bin',
-    detail: `${recycled} moved · ${failures.length} failed${cancelled ? ' · stopped' : ''}${failures.length ? `\n${failures.join('\n')}` : ''}`,
+    title: t('activity.recycle.doneTitle'),
+    detail: t('activity.recycle.doneDetail', {
+      moved: recycled,
+      failed: failures.length,
+      stopped: cancelled ? t('activity.recycle.stoppedSuffix') : '',
+      failures: failures.length ? `\n${failures.join('\n')}` : '',
+    }),
     status: cancelled ? 'cancelled' : failures.length ? 'partial' : 'success',
     bytes,
   });
   try {
     await flush();
   } catch {
-    if (!failures.some((failure) => failure.startsWith('Activity could not be saved.')))
-      failures.push('Activity could not be saved. The moved items are listed in this result.');
+    if (!saveFailureNoted) failures.push(t('activity.recycle.savePartial'));
   }
   return { recycled, recycledIds, bytes, failures, cancelled };
 }

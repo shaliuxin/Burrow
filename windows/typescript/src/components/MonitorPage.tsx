@@ -8,6 +8,8 @@ import {
   Fan,
   Gauge,
   HardDrive,
+  Info,
+  LoaderCircle,
   MemoryStick,
   Network,
   Pin,
@@ -15,11 +17,19 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import type { ActivityEntry, Diagnostic, Route, Snapshot } from '../shared/contracts';
+import type {
+  ActivityEntry,
+  CheckupResult,
+  Diagnostic,
+  Route,
+  Snapshot,
+} from '../shared/contracts';
 import { api } from '../lib/api';
 import { errorMessage, formatBytes, formatUptime } from '../lib/format';
+import { useI18n } from '../lib/i18n';
+import { diagnosticLabel, rawLabel, warningLabel } from '../lib/labels';
 
-const sections = ['Overview', 'Tune-Up', 'History', 'Activity', 'Doctor'] as const;
+const sections = ['overview', 'tuneup', 'history', 'activity', 'doctor'] as const;
 type Section = (typeof sections)[number];
 export function Sparkline({
   values,
@@ -34,7 +44,8 @@ export function Sparkline({
   timestamps?: number[];
   maxGap?: number;
 }) {
-  if (values.length < 2) return <div className="chart-wait muted">Collecting samples…</div>;
+  const { t } = useI18n();
+  if (values.length < 2) return <div className="chart-wait muted">{t('monitor.chartCollecting')}</div>;
   const max = Math.max(...values, 1) * 1.12;
   const minTime = timestamps?.[0] ?? 0;
   const span = (timestamps?.at(-1) ?? 0) - minTime;
@@ -116,6 +127,8 @@ function Metric({
   );
 }
 function Overview({ snapshot: s, samples }: { snapshot: Snapshot; samples: Snapshot[] }) {
+  const i18n = useI18n();
+  const { t, lang, tp } = i18n;
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<'cpu' | 'memory' | 'name'>('cpu');
   const [pins, setPins] = useState<number[]>([]);
@@ -133,6 +146,7 @@ function Overview({ snapshot: s, samples }: { snapshot: Snapshot; samples: Snaps
     );
   const history = samples.slice(-36);
   const process = s.processes.find((p) => p.pid === inspected);
+  const freeBytes = disk ? formatBytes(Math.max(0, disk.total - disk.used)) : '';
   return (
     <div className="overview-content">
       <div className="health-hero">
@@ -140,73 +154,76 @@ function Overview({ snapshot: s, samples }: { snapshot: Snapshot; samples: Snaps
           <ShieldCheck size={31} strokeWidth={1.4} />
         </div>
         <div className="health-copy">
-          <div className="eyebrow">Every pulse of the den</div>
+          <div className="eyebrow">{t('overview.eyebrow')}</div>
           <h1>
             {s.warnings.length
-              ? 'A partial view of your system.'
+              ? t('overview.heading.partial')
               : attention
-                ? 'A little room to improve.'
-                : 'Looking good in here.'}
+                ? t('overview.heading.attention')
+                : t('overview.heading.good')}
           </h1>
           <p>
             {s.warnings.length
-              ? 'Some system measurements are unavailable.'
+              ? t('overview.sub.partial')
               : s.cpu.usage > 85
-                ? 'CPU is busy right now.'
+                ? t('overview.sub.cpu')
                 : s.memory.percent > 90
-                  ? 'Memory usage is high.'
+                  ? t('overview.sub.memory')
                   : diskPercent > 90
-                    ? 'Your disk is getting full.'
-                    : 'CPU, memory, and disk have breathing room.'}
+                    ? t('overview.sub.disk')
+                    : t('overview.sub.good')}
           </p>
         </div>
         <div className="machine-info">
           <strong>{s.hostname}</strong>
           <span>
-            {s.cpu.cores} cores · {formatBytes(s.memory.total, 0)} RAM
+            {t('overview.coresRam', {
+              cores: s.cpu.cores,
+              ram: formatBytes(s.memory.total, 0),
+            })}
           </span>
           <span>
             {s.warnings.some((w) => w.includes('uptime is unavailable'))
-              ? 'Uptime unavailable'
-              : `up ${formatUptime(s.uptime)}`}
+              ? t('overview.uptimeUnavailable')
+              : t('overview.uptime', { duration: formatUptime(s.uptime, lang) })}
           </span>
         </div>
       </div>
       {s.warnings.length > 0 && (
         <div className="notice" role="status">
-          {s.warnings.join(' · ')}
+          {s.warnings.map((warning) => warningLabel(warning, i18n)).join(' · ')}
         </div>
       )}
       <div className="metric-grid">
         <Metric
-          label="CPU"
+          label={t('overview.cpu')}
           icon={<Cpu size={14} />}
           color="#3CB371"
           value={s.cpu.usage.toFixed(1)}
           unit="%"
-          chip={`${s.cpu.cores} cores`}
-          foot={s.cpu.model}
+          chip={tp('overview.coresChip', s.cpu.cores, { n: s.cpu.cores })}
+          foot={rawLabel(s.cpu.model, i18n)}
         >
           <Sparkline values={history.map((h) => h.cpu.usage)} bars />
         </Metric>
         <Metric
-          label="Memory"
+          label={t('overview.memory')}
           icon={<MemoryStick size={14} />}
           color="#E6A93C"
           value={s.memory.percent.toFixed(0)}
           unit="%"
-          chip={s.memory.percent > 90 ? 'high use' : 'in use'}
+          chip={s.memory.percent > 90 ? t('overview.highUse') : t('overview.inUse')}
           foot={`${formatBytes(s.memory.used)} / ${formatBytes(s.memory.total)}`}
         >
           <Sparkline color="#E6A93C" values={history.map((h) => h.memory.percent)} />
         </Metric>
         <Metric
-          label="GPU"
+          label={t('overview.gpu')}
           icon={<Cpu size={14} />}
           color="#F0714E"
           value="—"
-          chip="unavailable"
-          foot="GPU metrics are awaiting Windows integration."
+          chip={t('overview.unavailable')}
+          foot={t('overview.gpuFoot')}
         >
           <div className="sensor-placeholder">
             <span />
@@ -219,16 +236,19 @@ function Overview({ snapshot: s, samples }: { snapshot: Snapshot; samples: Snaps
           </div>
         </Metric>
         <Metric
-          label="Disk"
+          label={t('overview.disk')}
           icon={<HardDrive size={14} />}
           color="#4FA3E3"
-          value={disk ? formatBytes(Math.max(0, disk.total - disk.used)).split(' ')[0] : '—'}
-          unit={
-            disk ? `${formatBytes(Math.max(0, disk.total - disk.used)).split(' ')[1]} free` : ''
-          }
+          value={disk ? freeBytes.split(' ')[0] : '—'}
+          unit={disk ? t('overview.free', { size: freeBytes.split(' ')[1] }) : ''}
           chip={disk ? formatBytes(disk.total, 0) : undefined}
           foot={
-            disk ? `${diskPercent.toFixed(0)}% used · ${disk.mount}` : 'Disk capacity unavailable'
+            disk
+              ? t('overview.diskFoot', {
+                  percent: diskPercent.toFixed(0),
+                  mount: disk.mount,
+                })
+              : t('overview.diskUnavailable')
           }
         >
           <div className="disk-track">
@@ -236,7 +256,7 @@ function Overview({ snapshot: s, samples }: { snapshot: Snapshot; samples: Snaps
           </div>
         </Metric>
         <Metric
-          label="Network"
+          label={t('overview.network')}
           icon={<Network size={14} />}
           color="#3CB371"
           value={network?.rx != null ? formatBytes(network.rx).split(' ')[0] : '—'}
@@ -244,8 +264,8 @@ function Overview({ snapshot: s, samples }: { snapshot: Snapshot; samples: Snaps
           chip={network?.name}
           foot={
             network?.tx != null
-              ? `↓ receive · ↑ ${formatBytes(network.tx)}/s sent`
-              : 'Throughput unavailable'
+              ? t('overview.networkReceive', { tx: formatBytes(network.tx) })
+              : t('overview.throughputUnavailable')
           }
         >
           <Sparkline
@@ -256,46 +276,46 @@ function Overview({ snapshot: s, samples }: { snapshot: Snapshot; samples: Snaps
           />
         </Metric>
         <Metric
-          label="Fan"
+          label={t('overview.fan')}
           icon={<Fan size={14} />}
           color="#b5afa4"
           value="—"
-          foot="Windows manages cooling automatically."
+          foot={t('overview.fanFoot')}
         >
-          <div className="sensor-note">No fan sensor data</div>
+          <div className="sensor-note">{t('overview.noFan')}</div>
         </Metric>
       </div>
       <div className="memory-strip">
         <span>
-          <MemoryStick size={14} /> Memory
+          <MemoryStick size={14} /> {t('overview.memory')}
         </span>
         <div>
-          <small>Used</small>
+          <small>{t('overview.used')}</small>
           <strong className="gold">{formatBytes(s.memory.used)}</strong>
         </div>
         <div>
-          <small>Available</small>
+          <small>{t('overview.available')}</small>
           <strong>{formatBytes(s.memory.total - s.memory.used)}</strong>
         </div>
         <div className="memory-strip-track">
           <span style={{ width: `${Math.min(s.memory.percent, 100)}%` }} />
         </div>
-        <span>{s.memory.percent.toFixed(0)}% in use</span>
+        <span>{t('overview.percentInUse', { percent: s.memory.percent.toFixed(0) })}</span>
       </div>
       <div className="panel battery-card">
         <div>
           <span className="eyebrow gold">
             <Battery size={14} />
-            Power
+            {t('overview.power')}
           </span>
-          <strong>{s.battery ? `${s.battery.percent}%` : 'Desktop power'}</strong>
+          <strong>{s.battery ? `${s.battery.percent}%` : t('overview.desktopPower')}</strong>
         </div>
         <span className="muted">
           {s.battery
             ? s.battery.charging
-              ? 'Connected to power · charging'
-              : 'Running on battery'
-            : 'No battery reported by this device'}
+              ? t('overview.charging')
+              : t('overview.onBattery')
+            : t('overview.noBattery')}
         </span>
         <div className="power-glyph">
           <Battery size={30} />
@@ -306,15 +326,15 @@ function Overview({ snapshot: s, samples }: { snapshot: Snapshot; samples: Snaps
           <div>
             <span className="eyebrow">
               <Activity size={14} />
-              Top processes
+              {t('overview.topProcesses')}
             </span>
-            <span className="process-count">{s.processes.length} sampled</span>
+            <span className="process-count">{t('overview.sampled', { n: s.processes.length })}</span>
           </div>
           <label className="search-field">
             <Search size={14} />
             <input
-              aria-label="Filter processes"
-              placeholder="Filter by name or PID…"
+              aria-label={t('overview.filterProcesses')}
+              placeholder={t('overview.filterPlaceholder')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -325,17 +345,21 @@ function Overview({ snapshot: s, samples }: { snapshot: Snapshot; samples: Snaps
           <table className="process-table">
             <thead>
               <tr>
-                <th aria-label="Pinned" />
+                <th aria-label={t('overview.pinned')} />
                 <th>
-                  <button onClick={() => setSort('name')}>Process {sort === 'name' && '↓'}</button>
+                  <button onClick={() => setSort('name')}>
+                    {t('overview.process')} {sort === 'name' && '↓'}
+                  </button>
                 </th>
                 <th>PID</th>
                 <th>
-                  <button onClick={() => setSort('cpu')}>CPU {sort === 'cpu' && '↓'}</button>
+                  <button onClick={() => setSort('cpu')}>
+                    CPU {sort === 'cpu' && '↓'}
+                  </button>
                 </th>
                 <th>
                   <button onClick={() => setSort('memory')}>
-                    Memory {sort === 'memory' && '↓'}
+                    {t('overview.memory')} {sort === 'memory' && '↓'}
                   </button>
                 </th>
               </tr>
@@ -346,7 +370,9 @@ function Overview({ snapshot: s, samples }: { snapshot: Snapshot; samples: Snaps
                   <td>
                     <button
                       className={`pin-button ${pins.includes(p.pid) ? 'pinned' : ''}`}
-                      aria-label={`${pins.includes(p.pid) ? 'Unpin' : 'Pin'} ${p.name}`}
+                      aria-label={t(pins.includes(p.pid) ? 'overview.unpin' : 'overview.pin', {
+                        name: p.name,
+                      })}
                       onClick={() =>
                         setPins((all) =>
                           all.includes(p.pid) ? all.filter((id) => id !== p.pid) : [...all, p.pid],
@@ -372,26 +398,37 @@ function Overview({ snapshot: s, samples }: { snapshot: Snapshot; samples: Snaps
               ))}
             </tbody>
           </table>
-          {!processes.length && <p className="empty-inline">No processes match your filter.</p>}
+          {!processes.length && <p className="empty-inline">{t('overview.noMatch')}</p>}
         </div>
         {process && (
           <div className="process-inspector">
             <Cpu size={18} />
             <strong>{process.name}</strong>
-            <span>PID {process.pid}</span>
-            <span>{process.cpu.toFixed(1)}% CPU</span>
-            <span>{formatBytes(process.memory)} memory</span>
-            <button onClick={() => setInspected(null)}>Close</button>
+            <span>{t('overview.pid', { pid: process.pid })}</span>
+            <span>{t('overview.cpuUsage', { cpu: process.cpu.toFixed(1) })}</span>
+            <span>{t('overview.memoryUsage', { memory: formatBytes(process.memory) })}</span>
+            <button onClick={() => setInspected(null)}>{t('overview.close')}</button>
           </div>
         )}
         <div className="table-footer">
-          Live process sample<span>Pin a process to keep it in view.</span>
+          {t('overview.liveSample')}
+          <span>{t('overview.pinHint')}</span>
         </div>
       </article>
     </div>
   );
 }
 function History({ active }: { active: boolean }) {
+  const { t, tp, locale } = useI18n();
+  const ranges = [
+    [300, 'history.range.5m'],
+    [3600, 'history.range.1h'],
+    [21600, 'history.range.6h'],
+    [86400, 'history.range.24h'],
+    [604800, 'history.range.7d'],
+    [2592000, 'history.range.30d'],
+    [7776000, 'history.range.90d'],
+  ] as const;
   const [range, setRange] = useState(3600);
   const [maxGap, setMaxGap] = useState(15 * 60000);
   useEffect(() => {
@@ -428,26 +465,18 @@ function History({ active }: { active: boolean }) {
     <div className="page-body">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">The longer view</span>
-          <h1>History</h1>
-          <p className="muted">A little perspective on your system.</p>
+          <span className="eyebrow">{t('history.eyebrow')}</span>
+          <h1>{t('history.title')}</h1>
+          <p className="muted">{t('history.description')}</p>
         </div>
-        <div className="range-control" aria-label="History range">
-          {[
-            [300, '5m'],
-            [3600, '1h'],
-            [21600, '6h'],
-            [86400, '24h'],
-            [604800, '7d'],
-            [2592000, '30d'],
-            [7776000, '90d'],
-          ].map(([seconds, label]) => (
+        <div className="range-control" aria-label={t('history.rangeAria')}>
+          {ranges.map(([seconds, key]) => (
             <button
               key={seconds}
               className={range === seconds ? 'active' : ''}
-              onClick={() => setRange(Number(seconds))}
+              onClick={() => setRange(seconds)}
             >
-              {label}
+              {t(key)}
             </button>
           ))}
         </div>
@@ -460,19 +489,20 @@ function History({ active }: { active: boolean }) {
       {rows.length < 2 ? (
         <div className="panel empty-state">
           <Activity size={32} />
-          <h2>Your story starts here.</h2>
-          <p>
-            Keep Burrow running to collect system history. Charts appear after the first two
-            samples.
-          </p>
+          <h2>{t('history.emptyTitle')}</h2>
+          <p>{t('history.emptyBody')}</p>
         </div>
       ) : (
         <>
           <div className="history-grid">
             {[
-              { title: 'CPU usage', color: '#3CB371', values: rows.map((r) => r.cpu.usage) },
               {
-                title: 'Memory usage',
+                title: t('history.cpuUsage'),
+                color: '#3CB371',
+                values: rows.map((r) => r.cpu.usage),
+              },
+              {
+                title: t('history.memoryUsage'),
                 color: '#E6A93C',
                 values: rows.map((r) => r.memory.percent),
               },
@@ -483,7 +513,7 @@ function History({ active }: { active: boolean }) {
                 </span>
                 <strong>
                   {(chart.values.reduce((a, b) => a + b, 0) / chart.values.length).toFixed(1)}
-                  <small>% average</small>
+                  <small>{t('history.averageSuffix')}</small>
                 </strong>
                 <Sparkline
                   color={chart.color}
@@ -492,14 +522,14 @@ function History({ active }: { active: boolean }) {
                   maxGap={maxGap}
                 />
                 <div className="chart-axis">
-                  <span>{new Date(rows[0].timestamp).toLocaleString()}</span>
-                  <span>{new Date(rows.at(-1)!.timestamp).toLocaleTimeString()}</span>
+                  <span>{new Date(rows[0].timestamp).toLocaleString(locale)}</span>
+                  <span>{new Date(rows.at(-1)!.timestamp).toLocaleTimeString(locale)}</span>
                 </div>
               </div>
             ))}
           </div>
           <p className="muted history-note">
-            {rows.length} samples · stored locally · breaks in sampling remain gaps
+            {tp('history.samplesNote', rows.length, { n: rows.length })}
           </p>
         </>
       )}
@@ -507,6 +537,7 @@ function History({ active }: { active: boolean }) {
   );
 }
 function ActivityPage({ active }: { active: boolean }) {
+  const { t, tp, locale } = useI18n();
   const [rows, setRows] = useState<ActivityEntry[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -524,11 +555,11 @@ function ActivityPage({ active }: { active: boolean }) {
     <div className="page-body">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">A tidy paper trail</span>
-          <h1>Activity</h1>
-          <p className="muted">What Burrow has done, right here on your computer.</p>
+          <span className="eyebrow">{t('activity.eyebrow')}</span>
+          <h1>{t('activity.title')}</h1>
+          <p className="muted">{t('activity.description')}</p>
         </div>
-        <span className="pill">{rows.length} operations</span>
+        <span className="pill">{tp('activity.operations', rows.length, { n: rows.length })}</span>
       </div>
       {error && <p role="alert">{error}</p>}
       {rows.length ? (
@@ -543,10 +574,12 @@ function ActivityPage({ active }: { active: boolean }) {
                 <p className="muted">{row.detail}</p>
               </div>
               <span>
-                {new Date(row.timestamp).toLocaleString()}
+                {new Date(row.timestamp).toLocaleString(locale)}
                 <small>
-                  {row.status}
-                  {row.bytes > 0 ? ` · ${formatBytes(row.bytes)} moved to Recycle Bin` : ''}
+                  {t(`activity.status.${row.status}`)}
+                  {row.bytes > 0
+                    ? ` · ${t('activity.moved', { bytes: formatBytes(row.bytes) })}`
+                    : ''}
                 </small>
               </span>
             </div>
@@ -555,14 +588,16 @@ function ActivityPage({ active }: { active: boolean }) {
       ) : (
         <div className="panel empty-state">
           <Activity size={34} />
-          <h2>A fresh start.</h2>
-          <p>Your scans and maintenance results will appear here.</p>
+          <h2>{t('activity.emptyTitle')}</h2>
+          <p>{t('activity.emptyBody')}</p>
         </div>
       )}
     </div>
   );
 }
 function Doctor() {
+  const i18n = useI18n();
+  const { t } = i18n;
   const [checks, setChecks] = useState<Diagnostic[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -581,13 +616,13 @@ function Doctor() {
     <div className="page-body">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">A check-in for your computer</span>
-          <h1>Doctor</h1>
-          <p className="muted">Check your network interfaces and DNS configuration.</p>
+          <span className="eyebrow">{t('doctor.eyebrow')}</span>
+          <h1>{t('doctor.title')}</h1>
+          <p className="muted">{t('doctor.description')}</p>
         </div>
         <button className="button primary" disabled={busy} onClick={run}>
           <ShieldCheck size={16} />
-          {busy ? 'Checking…' : 'Run checkup'}
+          {busy ? t('doctor.checking') : t('doctor.run')}
         </button>
       </div>
       {error && (
@@ -597,26 +632,160 @@ function Doctor() {
       )}
       {checks.length ? (
         <div className="panel diagnostic-list">
-          {checks.map((check, i) => (
-            <div className="diagnostic-row" key={i}>
-              <span className={`pill ${check.status}`}>{check.status}</span>
-              <div>
-                <strong>{check.name}</strong>
-                <p className="muted">{check.detail}</p>
+          {checks.map((raw, i) => {
+            const check = diagnosticLabel(raw, i18n);
+            return (
+              <div className="diagnostic-row" key={i}>
+                <span className={`pill ${check.status}`}>{t(`doctor.status.${check.status}`)}</span>
+                <div>
+                  <strong>{check.name}</strong>
+                  <p className="muted">{check.detail}</p>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="panel empty-state">
           <ShieldCheck size={38} />
-          <h2>How is your system feeling?</h2>
-          <p>A read-only checkup. No settings will be changed.</p>
+          <h2>{t('doctor.emptyTitle')}</h2>
+          <p>{t('doctor.emptyBody')}</p>
         </div>
       )}
     </div>
   );
 }
+function Checkup({ navigate }: { navigate: (route: Route) => void }) {
+  const i18n = useI18n();
+  const { t, tp, locale } = i18n;
+  const [result, setResult] = useState<CheckupResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function run() {
+    setBusy(true);
+    setError('');
+    try {
+      setResult(await api.checkup());
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const checks = result?.diagnostics ?? [];
+  const issues = checks.filter((item) => item.status !== 'pass').length;
+  return (
+    <section className="panel checkup-panel" aria-label={t('tuneup.checkup.title')}>
+      <header className="checkup-header">
+        <div>
+          <h2>{t('tuneup.checkup.title')}</h2>
+          <p className="muted">{t('tuneup.checkup.body')}</p>
+        </div>
+        <button className="button primary" disabled={busy} onClick={() => void run()}>
+          {busy ? (
+            <LoaderCircle size={16} className="tool-spin" />
+          ) : (
+            <ShieldCheck size={16} />
+          )}
+          {busy ? t('tuneup.checkup.running') : t('tuneup.checkup.run')}
+        </button>
+      </header>
+      {error && (
+        <p role="alert" className="error-banner">
+          {error}
+        </p>
+      )}
+      {result && (
+        <>
+          <div className="checkup-grid">
+            <article className="checkup-cell">
+              <span className="eyebrow">
+                <Sparkles size={14} />
+                {t('tuneup.checkup.tempTitle')}
+              </span>
+              {result.tempCount > 0 ? (
+                <strong>
+                  {tp('tuneup.checkup.tempValue', result.tempCount, {
+                    n: result.tempCount,
+                    bytes: formatBytes(result.tempBytes),
+                  })}
+                  {result.tempTruncated ? t('tuneup.checkup.truncated') : ''}
+                </strong>
+              ) : (
+                <strong>{t('tuneup.checkup.tempEmpty')}</strong>
+              )}
+              <button className="checkup-link" onClick={() => navigate('clean')}>
+                {t('tuneup.checkup.openClean')}
+                <ArrowUpRight size={14} />
+              </button>
+            </article>
+            <article className="checkup-cell">
+              <span className="eyebrow">
+                <Gauge size={14} />
+                {t('tuneup.checkup.startupTitle')}
+              </span>
+              <strong>
+                {tp('tuneup.checkup.startupValue', result.startupCount, {
+                  n: result.startupCount,
+                })}
+              </strong>
+              <p className="muted">{t('tuneup.checkup.startupHint')}</p>
+            </article>
+            <article className="checkup-cell">
+              <span className="eyebrow">
+                <Network size={14} />
+                {t('tuneup.checkup.networkTitle')}
+              </span>
+              <strong>
+                {checks.length === 0
+                  ? '—'
+                  : issues === 0
+                    ? tp('tuneup.checkup.networkPass', checks.length, { n: checks.length })
+                    : tp('tuneup.checkup.networkIssues', issues, { n: issues })}
+              </strong>
+              {checks.length > 0 && (
+                <ul className="checkup-checks">
+                  {checks.map((raw, index) => {
+                    const check = diagnosticLabel(raw, i18n);
+                    return (
+                      <li key={`${check.name}-${index}`} className={check.status}>
+                        <span>
+                          {check.status === 'pass' ? <Check size={13} /> : <Info size={13} />}
+                        </span>
+                        <span>
+                          {check.name}
+                          {check.detail ? ` — ${check.detail}` : ''}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <button className="checkup-link" onClick={() => navigate('connectivity')}>
+                {t('tuneup.checkup.openConnectivity')}
+                <ArrowUpRight size={14} />
+              </button>
+            </article>
+          </div>
+          <footer className="checkup-footer">
+            <span className="muted">
+              {t('tuneup.checkup.checkedAt', {
+                time: new Date(result.timestamp).toLocaleTimeString(locale, {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+              })}
+            </span>
+            {!result.isAdmin && (
+              <span className="checkup-admin">{t('tuneup.checkup.notAdmin')}</span>
+            )}
+          </footer>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function MonitorPage({
   snapshot,
   active,
@@ -626,7 +795,8 @@ export function MonitorPage({
   active: boolean;
   navigate: (route: Route) => void;
 }) {
-  const [section, setSection] = useState<Section>('Overview');
+  const { t, locale } = useI18n();
+  const [section, setSection] = useState<Section>('overview');
   const [samples, setSamples] = useState<Snapshot[]>([]);
   useEffect(() => {
     if (!active) return;
@@ -648,79 +818,81 @@ export function MonitorPage({
   const subtitle = useMemo(
     () =>
       snapshot
-        ? new Date(snapshot.timestamp).toLocaleTimeString([], {
+        ? new Date(snapshot.timestamp).toLocaleTimeString(locale, {
             hour: '2-digit',
             minute: '2-digit',
           })
-        : 'waiting',
-    [snapshot],
+        : t('monitor.waiting'),
+    [snapshot, locale, t],
   );
+  const tuneupCards = [
+    {
+      route: 'clean' as const,
+      title: t('tuneup.clean.title'),
+      detail: t('tuneup.clean.detail'),
+      icon: Sparkles,
+      color: '#35C2A5',
+    },
+    {
+      route: 'analyze' as const,
+      title: t('tuneup.analyze.title'),
+      detail: t('tuneup.analyze.detail'),
+      icon: HardDrive,
+      color: '#4FA3E3',
+    },
+    {
+      route: 'optimize' as const,
+      title: t('tuneup.optimize.title'),
+      detail: t('tuneup.optimize.detail'),
+      icon: Gauge,
+      color: '#8E84F0',
+    },
+  ];
   return (
     <div className="monitor-page">
       <div className="home-toolbar">
-        <div className="segmented" role="tablist" aria-label="Monitor sections">
-          {sections.map((tab) => (
+        <div className="segmented" role="tablist" aria-label={t('monitor.sectionsAria')}>
+          {sections.map((id) => (
             <button
-              key={tab}
+              key={id}
               role="tab"
-              aria-selected={section === tab}
-              className={section === tab ? 'active' : ''}
-              onClick={() => setSection(tab)}
+              aria-selected={section === id}
+              className={section === id ? 'active' : ''}
+              onClick={() => setSection(id)}
             >
-              {tab}
+              {t(`monitor.section.${id}`)}
             </button>
           ))}
         </div>
         <span className="live-badge">
           <span className="status-dot" />
-          {api.mode === 'preview' ? 'Example' : 'Live'}
+          {api.mode === 'preview' ? t('monitor.example') : t('monitor.live')}
           <span>{subtitle}</span>
         </span>
       </div>
-      {section === 'Overview' &&
+      {section === 'overview' &&
         (snapshot ? (
           <Overview snapshot={snapshot} samples={samples} />
         ) : (
           <div className="empty-state">
             <Gauge className="spin" size={32} />
-            <h2>Listening to your system…</h2>
-            <p>The first sample will be here in a moment.</p>
+            <h2>{t('monitor.loadingTitle')}</h2>
+            <p>{t('monitor.loadingBody')}</p>
           </div>
         ))}
-      {section === 'History' && <History active={active} />}
-      {section === 'Activity' && <ActivityPage active={active} />}
-      {section === 'Doctor' && <Doctor />}
-      {section === 'Tune-Up' && (
+      {section === 'history' && <History active={active} />}
+      {section === 'activity' && <ActivityPage active={active} />}
+      {section === 'doctor' && <Doctor />}
+      {section === 'tuneup' && (
         <div className="page-body tuneup-page">
           <div className="tool-orb">
             <Sparkles size={37} />
           </div>
-          <h1>One pass, a tidier den.</h1>
-          <p className="muted">Start with a look around. Every cleanup begins with a review.</p>
+          <h1>{t('tuneup.heading')}</h1>
+          <p className="muted">{t('tuneup.lede')}</p>
+          <Checkup navigate={navigate} />
           <div className="tuneup-cards">
-            {[
-              {
-                route: 'clean' as const,
-                title: 'Make some room',
-                detail: 'Review caches, build artifacts, and old installers.',
-                icon: Sparkles,
-                color: '#35C2A5',
-              },
-              {
-                route: 'analyze' as const,
-                title: 'See the big picture',
-                detail: 'Find the folders taking up space on your disk.',
-                icon: HardDrive,
-                color: '#4FA3E3',
-              },
-              {
-                route: 'optimize' as const,
-                title: 'A small fresh start',
-                detail: 'Review available Windows maintenance.',
-                icon: Gauge,
-                color: '#8E84F0',
-              },
-            ].map((card) => (
+            {tuneupCards.map((card) => (
               <button
                 key={card.route}
                 className="panel tuneup-card"
@@ -730,15 +902,13 @@ export function MonitorPage({
                 <h2>{card.title}</h2>
                 <p className="muted">{card.detail}</p>
                 <span style={{ color: card.color }}>
-                  Open {card.route}
+                  {t('tuneup.open', { name: t(`tool.${card.route}`) })}
                   <ArrowUpRight size={15} />
                 </span>
               </button>
             ))}
           </div>
-          <p className="subtle-note">
-            Choose a step to get started. A saved, automatic routine is coming in a later version.
-          </p>
+          <p className="subtle-note">{t('tuneup.note')}</p>
         </div>
       )}
     </div>

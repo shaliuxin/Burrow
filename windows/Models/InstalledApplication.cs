@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using BurrowWin.Services;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Models;
 
@@ -41,7 +42,7 @@ public partial class InstalledApplication : ObservableObject
 
     public long SizeBytes { get; }
 
-    public string SizeText => SizeBytes <= 0 ? "Unknown" : SystemTelemetryFormatter.Bytes(SizeBytes);
+    public string SizeText => SizeBytes <= 0 ? Loc.T("Apps_Unknown") : SystemTelemetryFormatter.Bytes(SizeBytes);
 
     public string Initials => string.IsNullOrWhiteSpace(Name) ? "?" : Name[..1].ToUpperInvariant();
 
@@ -49,8 +50,8 @@ public partial class InstalledApplication : ObservableObject
     {
         get
         {
-            var location = string.IsNullOrWhiteSpace(InstallLocation) ? "No install path" : InstallLocation;
-            return $"{SizeText} - {Source} - {location}";
+            var location = string.IsNullOrWhiteSpace(InstallLocation) ? Loc.T("Apps_NoInstallPath") : InstallLocation;
+            return $"{SizeText} - {LocLabels.SourceLabel(Source)} - {location}";
         }
     }
 

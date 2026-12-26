@@ -1,9 +1,28 @@
 import { constants, type Stats } from 'node:fs';
-import { lstat, open, opendir, realpath } from 'node:fs/promises';
+import { lstat, open, opendir, readdir, realpath } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import type { ScanEntry, ScanKind, ScanProgress, ScanResult } from '../../src/shared/contracts';
+
+export interface LeftoverApp {
+  name: string;
+  publisher: string;
+}
+export interface LeftoverRoots {
+  base: string;
+  roaming: string;
+  local: string;
+  localLow: string;
+}
+export interface ScanOptions {
+  tempRoot?: string;
+  leftoverRoots?: LeftoverRoots;
+  leftoverContext?: () => Promise<{ installed: LeftoverApp[]; previous: LeftoverApp[] }>;
+  photoHash?: (file: string) => Promise<string | null>;
+  photoRoot?: string;
+  photoSimilarity?: number;
+}
 
 export interface ScanLimits {
   maxEntries: number;
@@ -21,7 +40,13 @@ const DEFAULT_LIMITS: ScanLimits = {
   maxHashBytes: 2 * 1024 ** 3,
   maxFileBytes: 512 * 1024 ** 2,
 };
-type Candidate = { entry: ScanEntry; fingerprint: string; treeFingerprint?: string };
+type Candidate = {
+  entry: ScanEntry;
+  fingerprint: string;
+  treeFingerprint?: string;
+  contentHash?: string;
+};
+type PhotoFile = { file: string; stat: Stats; hash: string; contentHash: string };
 type Context = {
   controller: AbortController;
   result: ScanResult;
@@ -51,10 +76,20 @@ export class ScanService {
   private latest: Preview | undefined;
   private readonly limits: ScanLimits;
   private readonly tempRoot: string;
-  constructor(limits: Partial<ScanLimits> = {}, options: { tempRoot?: string } = {}) {
+  private readonly leftoverRoots: LeftoverRoots;
+  private readonly leftoverContext?: ScanOptions['leftoverContext'];
+  private readonly photoHash?: ScanOptions['photoHash'];
+  private readonly photoRoot: string;
+  private readonly photoSimilarity: number;
+  constructor(limits: Partial<ScanLimits> = {}, options: ScanOptions = {}) {
     this.limits = { ...DEFAULT_LIMITS, ...limits };
     // This override is main-process configuration for tests, never a renderer argument.
     this.tempRoot = options.tempRoot ?? defaultTempRoot();
+    this.leftoverRoots = options.leftoverRoots ?? defaultLeftoverRoots();
+    this.leftoverContext = options.leftoverContext;
+    this.photoHash = options.photoHash;
+    this.photoRoot = options.photoRoot ?? path.join(os.homedir(), 'Pictures');
+    this.photoSimilarity = options.photoSimilarity ?? 8;
   }
 
   cancel(): void {
@@ -69,7 +104,9 @@ export class ScanService {
     root?: string,
     progress?: (progress: ScanProgress) => void,
   ): Promise<ScanResult> {
-    if (!['clean', 'purge', 'installers', 'analyze', 'duplicates'].includes(kind))
+    if (
+      !['clean', 'purge', 'installers', 'analyze', 'duplicates', 'leftovers', 'photos'].includes(kind)
+    )
       throw new Error('Unknown scan kind');
     this.cancel();
     this.latest = undefined;
@@ -77,7 +114,16 @@ export class ScanService {
       throw new Error(
         'Temporary cleanup uses the fixed user temp folder; a custom root is not allowed',
       );
-    const chosenRoot = kind === 'clean' ? this.tempRoot : root || defaultRoot(kind);
+    if (kind === 'leftovers' && root !== undefined)
+      throw new Error('Leftover discovery uses the fixed application-data folders');
+    const chosenRoot =
+      kind === 'clean'
+        ? this.tempRoot
+        : kind === 'leftovers'
+          ? this.leftoverRoots.base
+          : kind === 'photos'
+            ? root || this.photoRoot
+            : root || defaultRoot(kind);
     const ctx: Context = {
       controller: new AbortController(),
       started: Date.now(),
@@ -101,17 +147,22 @@ export class ScanService {
     };
     this.active = ctx;
     try {
-      const checkedRoot = await validateRoot(
-        chosenRoot,
-        kind !== 'analyze',
-        kind === 'clean' ? this.tempRoot : undefined,
-      );
+      const checkedRoot =
+        kind === 'leftovers'
+          ? await this.validateLeftoverRoot(chosenRoot)
+          : await validateRoot(
+              chosenRoot,
+              kind !== 'analyze',
+              kind === 'clean' ? this.tempRoot : undefined,
+            );
       ctx.result.root = checkedRoot;
       this.emit(ctx, checkedRoot, true);
       if (kind === 'clean') await this.clean(ctx, checkedRoot);
       else if (kind === 'analyze') await this.analyze(ctx, checkedRoot);
       else if (kind === 'purge') await this.purge(ctx, checkedRoot, 0);
       else if (kind === 'installers') await this.installers(ctx, checkedRoot);
+      else if (kind === 'leftovers') await this.leftovers(ctx, checkedRoot);
+      else if (kind === 'photos') await this.photos(ctx, checkedRoot);
       else await this.duplicates(ctx, checkedRoot);
     } catch (error) {
       if (!(error instanceof StopScan)) throw error;
@@ -210,24 +261,32 @@ export class ScanService {
       if (!measured.safe || measured.digest !== candidate.treeFingerprint)
         throw new Error('The directory contents changed after preview. Scan again.');
     }
-    if (entry.group) {
+    if (candidate.contentHash) {
       if (!stat.isFile() || ctx.hashBytes + stat.size > this.limits.maxHashBytes)
-        throw new Error('Duplicate revalidation exceeded its safety limit. Select fewer items.');
+        throw new Error('Selected content revalidation exceeded its safety limit. Select fewer items.');
       const digest = await this.hashFile(ctx, entry.path, stat);
-      if (digest !== entry.group)
-        throw new Error('Duplicate contents changed after preview. Scan again.');
+      if (digest !== candidate.contentHash)
+        throw new Error('File contents changed after preview. Scan again.');
     }
     return { ...entry };
   }
 
   private async checkCandidatePath(latest: Preview, candidate: Candidate): Promise<Stats> {
     const { entry } = candidate;
-    const tempRoot = latest.result.kind === 'clean' ? this.tempRoot : undefined;
-    const root = await validateRoot(latest.result.root, true, tempRoot);
+    const kind = latest.result.kind;
+    const root =
+      kind === 'leftovers'
+        ? await this.validateLeftoverRoot(latest.result.root)
+        : await validateRoot(latest.result.root, true, kind === 'clean' ? this.tempRoot : undefined);
     if (!isInside(entry.path, root))
       throw new Error('The selected item is outside the preview folder');
     await assertNoSymlinkAncestors(entry.path);
-    assertUnprotected(entry.path, tempRoot);
+    if (kind === 'leftovers') {
+      if (!this.allowedLeftoverRoots(root).some((allowed) => isInside(entry.path, allowed)))
+        throw new Error('Only application-data folders inside the scanned folders can be recycled');
+    } else {
+      assertUnprotected(entry.path, kind === 'clean' ? this.tempRoot : undefined);
+    }
     const stat = await lstat(entry.path);
     if (stat.isSymbolicLink() || fingerprint(stat) !== candidate.fingerprint)
       throw new Error('The selected item changed after preview. Scan again.');
@@ -389,6 +448,7 @@ export class ScanService {
     category: string,
     treeFingerprint?: string,
     group?: string,
+    contentHash?: string,
   ): void {
     this.check(ctx, file);
     const entry: ScanEntry = {
@@ -406,6 +466,7 @@ export class ScanService {
       entry: { ...entry },
       fingerprint: fingerprint(stat),
       treeFingerprint,
+      contentHash,
     });
   }
   private async clean(ctx: Context, root: string): Promise<void> {
@@ -571,12 +632,279 @@ export class ScanService {
       for (const [digest, items] of hashes) {
         if (items.length < 2) continue;
         for (const { file, stat } of items)
-          this.add(ctx, file, stat, stat.size, 'SHA-256 match', undefined, digest);
+          this.add(ctx, file, stat, stat.size, 'SHA-256 match', undefined, digest, digest);
       }
       // Preserve already-confirmed pairs even when the next file exceeds the byte budget.
       if (hashBudgetReached) return;
     }
   }
+  private async validateLeftoverRoot(root: string): Promise<string> {
+    const checked = await validateRoot(root, false);
+    const expected = await realpath(path.resolve(this.leftoverRoots.base));
+    if (checked !== expected)
+      throw new Error('Leftover discovery uses the fixed application-data folders');
+    for (const allowed of [this.leftoverRoots.roaming, this.leftoverRoots.local, this.leftoverRoots.localLow]) {
+      if (!isInsideOrEqual(path.resolve(allowed), checked))
+        throw new Error('Leftover folders must stay inside the scanned application-data base');
+    }
+    return checked;
+  }
+
+  private allowedLeftoverRoots(canonicalBase: string): string[] {
+    const base = path.resolve(this.leftoverRoots.base);
+    return [this.leftoverRoots.roaming, this.leftoverRoots.local, this.leftoverRoots.localLow].map(
+      (allowed) => {
+        const relative = path.relative(base, path.resolve(allowed));
+        if (!relative || relative.startsWith('..') || path.isAbsolute(relative))
+          throw new Error('Leftover folders must stay inside the scanned application-data base');
+        return path.join(canonicalBase, relative);
+      },
+    );
+  }
+
+  /**
+   * Finds app-data folders (direct children of Roaming, Local and LocalLow) that belong to no
+   * installed app and carry evidence of being an application profile: either a previously seen
+   * app that is no longer installed, or stale (>30 days) folders with app-profile contents.
+   */
+  private async leftovers(ctx: Context, root: string): Promise<void> {
+    const context = this.leftoverContext
+      ? await this.leftoverContext()
+      : { installed: [], previous: [] };
+    if (ctx.controller.signal.aborted) throw new StopScan();
+    const installedTokens = new Set<string>();
+    const installedExact = new Set<string>();
+    const installedNames: string[] = [];
+    for (const app of context.installed) {
+      for (const token of tokens(`${app.name} ${app.publisher}`))
+        if (token.length >= 3 && !GENERIC_APP_TOKENS.has(token)) installedTokens.add(token);
+      const normalized = normalizeName(app.name);
+      if (normalized) installedExact.add(normalized);
+      if (normalized.length >= 4) installedNames.push(normalized);
+      const publisher = normalizeName(app.publisher);
+      if (publisher) installedExact.add(publisher);
+      if (publisher.length >= 4) installedNames.push(publisher);
+    }
+    const previous = context.previous.map((app) => ({
+      distinctive: [...tokens(`${app.name} ${app.publisher}`)].filter(isDistinctiveToken),
+      exact: [normalizeName(app.name), normalizeName(app.publisher)].filter(Boolean),
+    }));
+    const now = Date.now();
+    const previousCutoff = now - LEFTOVER_PREVIOUS_DAYS * 86_400_000;
+    const staleCutoff = now - LEFTOVER_STALE_DAYS * 86_400_000;
+    const roots: { dir: string; excluded: Set<string> }[] = [
+      { dir: path.join(root, path.relative(path.resolve(this.leftoverRoots.base), path.resolve(this.leftoverRoots.roaming))), excluded: ROAMING_EXCLUDED },
+      { dir: path.join(root, path.relative(path.resolve(this.leftoverRoots.base), path.resolve(this.leftoverRoots.local))), excluded: LOCAL_EXCLUDED },
+      { dir: path.join(root, path.relative(path.resolve(this.leftoverRoots.base), path.resolve(this.leftoverRoots.localLow))), excluded: LOCAL_LOW_EXCLUDED },
+    ];
+
+    for (const { dir, excluded } of roots) {
+      let handle;
+      try {
+        await assertNoSymlinkAncestors(dir);
+        handle = await opendir(dir);
+      } catch {
+        ctx.result.skipped++;
+        continue;
+      }
+      for await (const item of handle) {
+        this.check(ctx, dir);
+        const file = path.join(dir, item.name);
+        ctx.result.scanned++;
+        const lower = item.name.toLowerCase();
+        if (excluded.has(lower)) continue;
+        const normalized = normalizeName(item.name);
+        if (!normalized) continue;
+        const nameTokens = tokens(item.name);
+        // Belongs to an app that is still installed: never offer it. Folder names often run
+        // words together (BaiduYunKernel, AMDSoftwareInstaller), so compare joined names too.
+        if (
+          installedExact.has(normalized) ||
+          nameTokens.some((token) => token.length >= 3 && installedTokens.has(token)) ||
+          installedNames.some(
+            (name) =>
+              normalized.includes(name) || (normalized.length >= 4 && name.includes(normalized)),
+          )
+        )
+          continue;
+        let stat: Stats;
+        try {
+          stat = await lstat(file);
+        } catch {
+          ctx.result.skipped++;
+          continue;
+        }
+        if (stat.isSymbolicLink() || !stat.isDirectory()) {
+          ctx.result.skipped++;
+          continue;
+        }
+        const distinctive = nameTokens.filter(isDistinctiveToken);
+        const matchesPrevious = previous.some(
+          (app) => app.exact.includes(normalized) || app.distinctive.some((token) => distinctive.includes(token)),
+        );
+        let category: string;
+        if (matchesPrevious) {
+          if (stat.mtimeMs >= previousCutoff) continue;
+          category = `Leftover data · previously installed app`;
+        } else {
+          if (stat.mtimeMs >= staleCutoff) continue;
+          if (!(await looksLikeAppProfile(file))) continue;
+          category = `Leftover data · stale app data`;
+        }
+        let measured: TreeSize;
+        try {
+          measured = await this.measure(ctx, file, 0);
+        } catch (error) {
+          if (error instanceof StopScan) throw error;
+          ctx.result.skipped++;
+          continue;
+        }
+        if (!measured.safe) {
+          ctx.result.skipped++;
+          continue;
+        }
+        ctx.bytes += measured.bytes;
+        this.add(ctx, file, stat, measured.bytes, category, measured.digest);
+      }
+    }
+  }
+
+  /**
+   * Groups images by perceptual dHash (Hamming distance <= photoSimilarity). Every grouped file
+   * also records its SHA-256 so recycling can re-verify the exact bytes it will move; at least one
+   * unselected similar photo per group must remain, mirroring the duplicate-copy rule.
+   */
+  private async photos(ctx: Context, root: string): Promise<void> {
+    if (!this.photoHash) throw new Error('Photo similarity is unavailable in this environment');
+    const { photoHash } = this;
+    const files: PhotoFile[] = [];
+    const physicalFiles = new Set<string>();
+    let budgetReached = false;
+    const walk = async (directory: string, depth: number): Promise<void> => {
+      if (budgetReached) return;
+      if (depth > this.limits.maxDepth) {
+        ctx.result.truncated = true;
+        return;
+      }
+      for await (const item of this.children(ctx, directory)) {
+        if (budgetReached) return;
+        if (item.stat.isSymbolicLink()) {
+          ctx.result.skipped++;
+          continue;
+        }
+        if (item.stat.isDirectory()) {
+          await walk(item.file, depth + 1);
+          continue;
+        }
+        if (!item.stat.isFile()) continue;
+        const extension = path.extname(item.file).toLowerCase();
+        if (
+          !PHOTO_EXTENSIONS.has(extension) ||
+          item.stat.size <= 0 ||
+          item.stat.size > MAX_PHOTO_BYTES
+        ) {
+          ctx.result.skipped++;
+          continue;
+        }
+        if (item.stat.nlink > 1) {
+          const physicalId = `${item.stat.dev}:${item.stat.ino}`;
+          if (physicalFiles.has(physicalId)) {
+            ctx.result.skipped++;
+            continue;
+          }
+          physicalFiles.add(physicalId);
+        }
+        this.check(ctx, item.file);
+        if (ctx.hashBytes + item.stat.size > this.limits.maxHashBytes) {
+          ctx.result.truncated = true;
+          budgetReached = true;
+          return;
+        }
+        let hash: string | null;
+        try {
+          hash = await photoHash(item.file);
+        } catch (error) {
+          if (error instanceof StopScan) throw error;
+          hash = null;
+        }
+        if (!hash || !/^[0-9a-f]{16}$/i.test(hash)) {
+          ctx.result.skipped++;
+          continue;
+        }
+        let contentHash: string;
+        try {
+          contentHash = await this.hashFile(ctx, item.file, item.stat);
+        } catch (error) {
+          if (error instanceof StopScan) throw error;
+          ctx.result.skipped++;
+          continue;
+        }
+        files.push({ file: item.file, stat: item.stat, hash: hash.toLowerCase(), contentHash });
+      }
+    };
+    await walk(root, 0);
+
+    const parent = files.map((_, index) => index);
+    const find = (index: number): number => {
+      let current = index;
+      while (parent[current] !== current) {
+        parent[current] = parent[parent[current]];
+        current = parent[current];
+      }
+      return current;
+    };
+    const union = (a: number, b: number) => {
+      const rootA = find(a);
+      const rootB = find(b);
+      if (rootA !== rootB) parent[rootA] = rootB;
+    };
+    // Locality-sensitive bands over the four 16-bit quarters keep candidate pairs small.
+    const buckets = new Map<string, number[]>();
+    files.forEach((item, index) => {
+      for (let band = 0; band < 4; band++) {
+        const key = `${band}:${item.hash.slice(band * 4, band * 4 + 4)}`;
+        const list = buckets.get(key);
+        if (list) list.push(index);
+        else buckets.set(key, [index]);
+      }
+    });
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      for (let i = 0; i < list.length; i++)
+        for (let j = i + 1; j < list.length; j++)
+          if (
+            find(list[i]) !== find(list[j]) &&
+            hammingHex(files[list[i]].hash, files[list[j]].hash) <= this.photoSimilarity
+          )
+            union(list[i], list[j]);
+    }
+    const groups = new Map<number, number[]>();
+    files.forEach((_, index) => {
+      const key = find(index);
+      const members = groups.get(key);
+      if (members) members.push(index);
+      else groups.set(key, [index]);
+    });
+    for (const members of groups.values()) {
+      if (members.length < 2) continue;
+      const groupId = `sim-${randomUUID()}`;
+      for (const index of members) {
+        const item = files[index];
+        ctx.bytes += item.stat.size;
+        this.add(
+          ctx,
+          item.file,
+          item.stat,
+          item.stat.size,
+          'Similar photos',
+          undefined,
+          groupId,
+          item.contentHash,
+        );
+      }
+    }
+  }
+
   private async hashFile(ctx: Context, file: string, original: Stats): Promise<string> {
     await assertNoSymlinkAncestors(file);
     const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
@@ -611,7 +939,214 @@ export class ScanService {
   }
 }
 
+const LEFTOVER_PREVIOUS_DAYS = 7;
+const LEFTOVER_STALE_DAYS = 30;
+const MAX_PHOTO_BYTES = 32 * 1024 ** 2;
+const PHOTO_EXTENSIONS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.bmp',
+  '.gif',
+  '.tif',
+  '.tiff',
+]);
+const GENERIC_APP_TOKENS = new Set([
+  'app',
+  'apps',
+  'application',
+  'client',
+  'company',
+  'corporation',
+  'desktop',
+  'digital',
+  'driver',
+  'drivers',
+  'entertainment',
+  'free',
+  'game',
+  'games',
+  'global',
+  'group',
+  'inc',
+  'interactive',
+  'international',
+  'labs',
+  'limited',
+  'llc',
+  'ltd',
+  'media',
+  'network',
+  'networks',
+  'official',
+  'pack',
+  'plus',
+  'pro',
+  'product',
+  'products',
+  'runtime',
+  'services',
+  'solutions',
+  'studio',
+  'studios',
+  'suite',
+  'system',
+  'systems',
+  'technologies',
+  'technology',
+  'the',
+  'tools',
+  'update',
+  'utilities',
+  'utility',
+  'version',
+  'windows',
+  'x64',
+  'x86',
+]);
+// Folders that are operating-system or developer-tooling storage, never app leftovers.
+const COMMON_EXCLUDED = [
+  'assemblies',
+  'connecteddevicesplatform',
+  'crashdumps',
+  'd3dscache',
+  'downloads',
+  'elevateddiagnostics',
+  'go-build',
+  'gradle',
+  'grouppolicy',
+  'history',
+  'iconcache',
+  'maven',
+  'microsoft',
+  'netcache',
+  'node-gyp',
+  'npm',
+  'npm-cache',
+  'nuget',
+  'packages',
+  'peerdistrepub',
+  'pip',
+  'placeholdertilelogofolder',
+  'pnpm',
+  'pnpm-cache',
+  'pnpm-store',
+  'programs',
+  'publish',
+  'speech',
+  'temp',
+  'tmp',
+  'virtualstore',
+  'windows',
+  'wsl',
+  'yarn',
+];
+const ROAMING_EXCLUDED = new Set([...COMMON_EXCLUDED, 'installshield', 'packages']);
+const LOCAL_EXCLUDED = new Set([
+  ...COMMON_EXCLUDED,
+  'application data',
+  'apps',
+  'comms',
+  'fontconfig',
+  'packagesystem',
+  'programdata',
+  'temp',
+  'uv',
+  'windowsoobeapphost',
+]);
+const LOCAL_LOW_EXCLUDED = new Set([...COMMON_EXCLUDED, 'low']);
+const PROFILE_SIGNATURES = new Set([
+  'blob_storage',
+  'cache',
+  'cache_data',
+  'cachestorage',
+  'cacheddata',
+  'code cache',
+  'cookies',
+  'crashpad',
+  'crash reports',
+  'data',
+  'databases',
+  'gpucache',
+  'indexeddb',
+  'local state',
+  'local storage',
+  'log',
+  'logs',
+  'preferences',
+  'service worker',
+  'session storage',
+  'shadercache',
+  'user data',
+]);
+function defaultLeftoverRoots(): LeftoverRoots {
+  const base = path.join(os.homedir(), 'AppData');
+  return {
+    base,
+    roaming: path.join(base, 'Roaming'),
+    local: path.join(base, 'Local'),
+    localLow: path.join(base, 'LocalLow'),
+  };
+}
+function normalizeName(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+function tokens(value: string): string[] {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+function isDistinctiveToken(token: string): boolean {
+  return token.length >= 4 && !GENERIC_APP_TOKENS.has(token);
+}
+/** Bounded look at the top two folder levels for app-profile markers (caches, prefs, logs). */
+async function looksLikeAppProfile(directory: string): Promise<boolean> {
+  let pending: { dir: string; depth: number }[] = [{ dir: directory, depth: 0 }];
+  let inspected = 0;
+  while (pending.length && inspected < 600) {
+    const current = pending.shift()!;
+    let entries;
+    try {
+      entries = await readdir(current.dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (++inspected > 600) return false;
+      const lower = entry.name.toLowerCase();
+      if (
+        PROFILE_SIGNATURES.has(lower) ||
+        lower.endsWith('.log') ||
+        lower.endsWith('.ldb') ||
+        lower.endsWith('.sqlite')
+      )
+        return true;
+      if (entry.isDirectory() && current.depth < 1) {
+        pending.push({ dir: path.join(current.dir, entry.name), depth: current.depth + 1 });
+      }
+    }
+  }
+  return false;
+}
+function hammingHex(a: string, b: string): number {
+  let value = BigInt(`0x${a}`) ^ BigInt(`0x${b}`);
+  let bits = 0;
+  while (value > 0n) {
+    value &= value - 1n;
+    bits++;
+  }
+  return bits;
+}
+function isInsideOrEqual(file: string, root: string): boolean {
+  const relative = path.relative(root, file);
+  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
 function defaultRoot(kind: ScanKind): string {
+  if (kind === 'photos') return path.join(os.homedir(), 'Pictures');
   return path.join(os.homedir(), kind === 'installers' ? 'Downloads' : 'Documents');
 }
 function defaultTempRoot(): string {

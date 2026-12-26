@@ -1,3 +1,5 @@
+import type { LanguagePreference } from './i18n';
+
 export type Route =
   | 'monitor'
   | 'clean'
@@ -11,7 +13,31 @@ export type Route =
   | 'network'
   | 'connectivity'
   | 'settings';
-export type ScanKind = 'clean' | 'purge' | 'installers' | 'analyze' | 'duplicates';
+export type ScanKind =
+  | 'clean'
+  | 'purge'
+  | 'installers'
+  | 'analyze'
+  | 'duplicates'
+  | 'leftovers'
+  | 'photos';
+export type OptimizeAction =
+  | 'flush-dns'
+  | 'trim-disk'
+  | 'reset-network'
+  | 'rebuild-font-cache'
+  | 'rebuild-icon-cache'
+  | 'reset-store-cache'
+  | 'reset-search-index';
+export interface CheckupResult {
+  timestamp: number;
+  tempBytes: number;
+  tempCount: number;
+  tempTruncated: boolean;
+  startupCount: number;
+  isAdmin: boolean;
+  diagnostics: Diagnostic[];
+}
 export interface ProcessInfo {
   pid: number;
   name: string;
@@ -37,6 +63,7 @@ export interface Settings {
   sampleInterval: number;
   retentionDays: number;
   minimizeToTray: boolean;
+  language: LanguagePreference;
 }
 export interface ActivityEntry {
   id: string;
@@ -116,7 +143,9 @@ export interface BurrowAPI {
   openAppsSettings(): Promise<void>;
   getPorts(): Promise<PortInfo[]>;
   diagnose(): Promise<Diagnostic[]>;
-  optimize(action: 'flush-dns'): Promise<string>;
+  optimize(action: OptimizeAction): Promise<string>;
+  checkup(): Promise<CheckupResult>;
+  thumbnail(path: string): Promise<string | null>;
   windowAction(action: 'minimize' | 'maximize' | 'close'): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): () => void;
   onScanProgress(callback: (progress: ScanProgress) => void): () => void;
@@ -126,4 +155,5 @@ export const DEFAULT_SETTINGS: Settings = {
   sampleInterval: 3,
   retentionDays: 30,
   minimizeToTray: true,
+  language: 'system',
 };

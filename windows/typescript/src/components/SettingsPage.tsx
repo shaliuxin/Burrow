@@ -1,7 +1,26 @@
 import { useState } from 'react';
 import { Check, Monitor, Moon, Sun, Settings as SettingsIcon } from 'lucide-react';
 import type { Settings } from '../shared/contracts';
+import { resolveLanguage } from '../shared/i18n';
 import { errorMessage } from '../lib/format';
+import { useI18n } from '../lib/i18n';
+
+const tabs = [
+  { id: 'general', label: 'settings.tab.general' },
+  { id: 'maintenance', label: 'settings.tab.maintenance' },
+  { id: 'advanced', label: 'settings.tab.advanced' },
+] as const;
+type Tab = (typeof tabs)[number]['id'];
+const detectedSystem = () =>
+  resolveLanguage(
+    'system',
+    typeof navigator === 'undefined'
+      ? []
+      : Array.isArray(navigator.languages) && navigator.languages.length
+        ? navigator.languages
+        : [navigator.language],
+  );
+
 export function SettingsPage({
   settings,
   onSave,
@@ -9,7 +28,8 @@ export function SettingsPage({
   settings: Settings;
   onSave: (settings: Settings) => Promise<void>;
 }) {
-  const [tab, setTab] = useState('General');
+  const { t } = useI18n();
+  const [tab, setTab] = useState<Tab>('general');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -26,30 +46,34 @@ export function SettingsPage({
       setSaving(false);
     }
   };
+  const language = settings.language ?? 'system';
+  const systemLanguageName = t(
+    detectedSystem() === 'zh-Hans' ? 'settings.langName.zhHans' : 'settings.langName.en',
+  );
   return (
     <div>
       <div className="home-toolbar">
-        <div className="segmented" role="tablist" aria-label="Settings sections">
-          {['General', 'Maintenance', 'Advanced'].map((item) => (
+        <div className="segmented" role="tablist" aria-label={t('settings.sectionsAria')}>
+          {tabs.map((item) => (
             <button
               role="tab"
-              key={item}
-              aria-selected={tab === item}
-              className={tab === item ? 'active' : ''}
-              onClick={() => setTab(item)}
+              key={item.id}
+              aria-selected={tab === item.id}
+              className={tab === item.id ? 'active' : ''}
+              onClick={() => setTab(item.id)}
             >
-              {item}
+              {t(item.label)}
             </button>
           ))}
         </div>
-        <span className="muted">Esc to return</span>
+        <span className="muted">{t('settings.escHint')}</span>
       </div>
       <div className="page-body settings-page">
         <div className="page-heading">
           <div>
-            <span className="eyebrow">Make yourself at home</span>
-            <h1>Settings</h1>
-            <p className="muted">Small preferences, a more familiar den.</p>
+            <span className="eyebrow">{t('settings.eyebrow')}</span>
+            <h1>{t('settings.title')}</h1>
+            <p className="muted">{t('settings.description')}</p>
           </div>
           <SettingsIcon size={28} />
         </div>
@@ -58,16 +82,16 @@ export function SettingsPage({
             {error}
           </p>
         )}
-        {tab === 'General' && (
+        {tab === 'general' && (
           <>
             <div className="panel settings-group">
-              <h2>Appearance</h2>
-              <p className="muted">Burrow’s warm palette, day or night.</p>
+              <h2>{t('settings.appearance')}</h2>
+              <p className="muted">{t('settings.appearanceHint')}</p>
               <div className="theme-options">
                 {[
-                  { value: 'system' as const, icon: Monitor, title: 'System' },
-                  { value: 'light' as const, icon: Sun, title: 'Light' },
-                  { value: 'dark' as const, icon: Moon, title: 'Dark' },
+                  { value: 'system' as const, icon: Monitor, title: t('settings.theme.system') },
+                  { value: 'light' as const, icon: Sun, title: t('settings.theme.light') },
+                  { value: 'dark' as const, icon: Moon, title: t('settings.theme.dark') },
                 ].map((theme) => (
                   <button
                     key={theme.value}
@@ -86,13 +110,31 @@ export function SettingsPage({
             <div className="panel settings-group">
               <div className="setting-row">
                 <div>
-                  <strong>Keep Burrow in the tray</strong>
-                  <p className="muted">Closing the window keeps system history running.</p>
+                  <strong>{t('settings.language')}</strong>
+                  <p className="muted">{t('settings.languageHint')}</p>
+                </div>
+                <select
+                  aria-label={t('settings.languageAria')}
+                  value={language}
+                  disabled={saving}
+                  onChange={(e) => update({ language: e.target.value as Settings['language'] })}
+                >
+                  <option value="system">
+                    {t('settings.languageSystem', { language: systemLanguageName })}
+                  </option>
+                  <option value="zh-Hans">{t('settings.langName.zhHans')}</option>
+                  <option value="en">{t('settings.langName.en')}</option>
+                </select>
+              </div>
+              <div className="setting-row">
+                <div>
+                  <strong>{t('settings.tray')}</strong>
+                  <p className="muted">{t('settings.trayHint')}</p>
                 </div>
                 <input
                   type="checkbox"
                   role="switch"
-                  aria-label="Keep Burrow in the tray"
+                  aria-label={t('settings.tray')}
                   checked={settings.minimizeToTray}
                   disabled={saving}
                   onChange={(e) => update({ minimizeToTray: e.target.checked })}
@@ -100,18 +142,18 @@ export function SettingsPage({
               </div>
               <div className="setting-row">
                 <div>
-                  <strong>Sample interval</strong>
-                  <p className="muted">How often to take a system snapshot.</p>
+                  <strong>{t('settings.sampleInterval')}</strong>
+                  <p className="muted">{t('settings.sampleIntervalHint')}</p>
                 </div>
                 <select
-                  aria-label="Sample interval"
+                  aria-label={t('settings.sampleInterval')}
                   value={settings.sampleInterval}
                   disabled={saving}
                   onChange={(e) => update({ sampleInterval: Number(e.target.value) })}
                 >
                   {[2, 3, 5, 10, 30].map((value) => (
                     <option key={value} value={value}>
-                      {value} seconds
+                      {t('settings.seconds', { n: value })}
                     </option>
                   ))}
                 </select>
@@ -119,63 +161,52 @@ export function SettingsPage({
             </div>
           </>
         )}
-        {tab === 'Maintenance' && (
+        {tab === 'maintenance' && (
           <div className="panel settings-group">
-            <h2>Review, then recycle.</h2>
-            <p>
-              Developer artifacts and old installers require a completed scan, selection, and native
-              confirmation. Files move to the Windows Recycle Bin.
-            </p>
-            <p className="muted">
-              System cache cleanup and duplicate removal remain read-only in this version. Moving a
-              file to the Recycle Bin does not free disk space until it is emptied.
-            </p>
+            <h2>{t('settings.maintenanceTitle')}</h2>
+            <p>{t('settings.maintenanceBody')}</p>
+            <p className="muted">{t('settings.maintenanceNote')}</p>
           </div>
         )}
-        {tab === 'Advanced' && (
+        {tab === 'advanced' && (
           <>
             <div className="panel settings-group">
               <div className="setting-row">
                 <div>
-                  <strong>Keep history for</strong>
-                  <p className="muted">
-                    Older records are pruned automatically. The local store also has a size cap.
-                  </p>
+                  <strong>{t('settings.retention')}</strong>
+                  <p className="muted">{t('settings.retentionHint')}</p>
                 </div>
                 <select
-                  aria-label="History retention"
+                  aria-label={t('settings.retention')}
                   value={settings.retentionDays}
                   disabled={saving}
                   onChange={(e) => update({ retentionDays: Number(e.target.value) })}
                 >
                   {[1, 7, 30, 90].map((days) => (
                     <option key={days} value={days}>
-                      {days} days
+                      {t('settings.days', { n: days })}
                     </option>
                   ))}
                 </select>
               </div>
             </div>
             <div className="panel settings-group">
-              <h2>Local by design</h2>
-              <p className="muted">
-                Settings, samples, and activity stay in this app’s local data folder. MCP and HTTP
-                agent connections have not yet been migrated from the WinUI version.
-              </p>
+              <h2>{t('settings.localTitle')}</h2>
+              <p className="muted">{t('settings.localBody')}</p>
             </div>
           </>
         )}
         {saved && (
           <p className="saved-message" role="status">
             <Check size={14} />
-            Preferences saved
+            {t('settings.saved')}
           </p>
         )}
         <div className="settings-about">
           <span className="burrow-mark" />
           <strong>burrow</strong>
-          <span>TypeScript preview · 0.1.0</span>
-          <span>Made for a little more breathing room.</span>
+          <span>{t('settings.aboutVersion')}</span>
+          <span>{t('settings.aboutTagline')}</span>
         </div>
       </div>
     </div>

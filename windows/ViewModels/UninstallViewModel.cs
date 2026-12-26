@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using BurrowWin.Models;
 using BurrowWin.Services;
+using BurrowWin.Localization;
 
 namespace BurrowWin.ViewModels;
 
@@ -32,7 +33,7 @@ public partial class UninstallViewModel : ViewModelBase
     public ObservableCollection<string> OutputLines { get; } = new();
 
     [ObservableProperty]
-    private string summary = "Load installed applications to start";
+    private string summary = Loc.T("Apps_LoadToStart");
 
     [ObservableProperty]
     private bool isBusy;
@@ -53,13 +54,13 @@ public partial class UninstallViewModel : ViewModelBase
     private ApplicationRowViewModel? selectedApplicationRow;
 
     [ObservableProperty]
-    private string leftoverSummary = "No application selected";
+    private string leftoverSummary = Loc.T("Apps_NoAppSelected");
 
     [ObservableProperty]
     private string appsTab = AppsTabUninstall;
 
     [ObservableProperty]
-    private string currentTarget = "No active target";
+    private string currentTarget = Loc.T("Apps_CurrentTargetNone");
 
     [ObservableProperty]
     private int progressValue;
@@ -83,13 +84,23 @@ public partial class UninstallViewModel : ViewModelBase
 
     public bool CanCancel => IsBusy && _operationCancellation is not null;
 
-    public string SortSummary => $"sorted by {SortKey}{(SortDescending ? " desc" : " asc")}";
+    public string SortSummary => Loc.F(
+        "Apps_SortSummary",
+        SortKeyLabel(SortKey),
+        Loc.T(SortDescending ? "Apps_SortDesc" : "Apps_SortAsc"));
 
-    public string AppsCountText => $"{Applications.Count} apps";
+    private static string SortKeyLabel(string key) => key switch
+    {
+        "name" => Loc.T("Apps_Name"),
+        "source" => Loc.T("Apps_Source"),
+        _ => Loc.T("Apps_Size")
+    };
+
+    public string AppsCountText => Loc.F("Apps_CountApps", Applications.Count);
 
     public string LoadedCountText => _allApplications.Count == 0
-        ? "Load installed applications"
-        : $"Loaded {_allApplications.Count} installed applications";
+        ? Loc.T("Apps_LoadInstalled")
+        : Loc.F("Apps_LoadedCount", _allApplications.Count);
 
     public bool IsUninstallTab => string.Equals(AppsTab, AppsTabUninstall, StringComparison.OrdinalIgnoreCase);
 
@@ -102,20 +113,18 @@ public partial class UninstallViewModel : ViewModelBase
     public bool HasLeftovers => Leftovers.Count > 0;
 
     public string LeftoverSelectionText => Leftovers.Count == 0
-        ? "0/0 selected"
-        : $"{Leftovers.Count(leftover => leftover.IsSelected)}/{Leftovers.Count} selected";
+        ? Loc.T("Apps_LeftoverSelZero")
+        : Loc.F("Apps_LeftoverSelFormat", Leftovers.Count(leftover => leftover.IsSelected), Leftovers.Count);
 
-    public string UpdatesSummary =>
-        "Mole Windows update sources are still being connected. App update checks will appear here when Mole exposes a non-interactive Windows source.";
+    public string UpdatesSummary => Loc.T("Apps_UpdatesSummary");
 
-    public string StartupSummary =>
-        "Mole Windows startup inventory is still being connected. Startup entries will appear here when the Windows engine exposes them safely.";
+    public string StartupSummary => Loc.T("Apps_StartupSummary");
 
     [RelayCommand]
     public async Task LoadAsync()
     {
         IsBusy = true;
-        Summary = "Loading installed applications...";
+        Summary = Loc.T("Apps_Loading");
         OutputLines.Clear();
         Leftovers.Clear();
         OnPropertyChanged(nameof(OutputText));
@@ -128,7 +137,7 @@ public partial class UninstallViewModel : ViewModelBase
                 _allApplications.Clear();
                 _allApplications.AddRange(apps);
                 ApplyFilter();
-                Summary = $"Loaded {_allApplications.Count} installed applications";
+                Summary = Loc.F("Apps_LoadedCount", _allApplications.Count);
                 OnPropertyChanged(nameof(LoadedCountText));
             });
         }
@@ -208,7 +217,7 @@ public partial class UninstallViewModel : ViewModelBase
         NotifyLeftoverSelectionState();
         BeginOperation();
         IsProgressIndeterminate = true;
-        CurrentTarget = $"Scanning leftovers for {SelectedApplication.Name}";
+        CurrentTarget = Loc.F("Apps_ScanningLeftovers", SelectedApplication.Name);
 
         try
         {
@@ -225,20 +234,20 @@ public partial class UninstallViewModel : ViewModelBase
 
                 var totalBytes = leftovers.Sum(leftover => leftover.SizeBytes);
                 LeftoverSummary = leftovers.Count == 0
-                    ? "No leftover candidates found"
-                    : $"{leftovers.Count} leftover candidates | {SystemTelemetryFormatter.Bytes(totalBytes)}";
+                    ? Loc.T("Apps_NoLeftoverCandidates")
+                    : Loc.F("Apps_LeftoverCandidates", leftovers.Count, SystemTelemetryFormatter.Bytes(totalBytes));
                 NotifyLeftoverSelectionState();
             });
         }
         catch (OperationCanceledException)
         {
-            LeftoverSummary = "Leftover preview cancelled before completion";
+            LeftoverSummary = Loc.T("Apps_LeftoverCancelled");
         }
         finally
         {
             IsBusy = false;
             IsProgressIndeterminate = false;
-            CurrentTarget = "No active target";
+            CurrentTarget = Loc.T("Apps_CurrentTargetNone");
             EndOperation();
             PreviewLeftoversCommand.NotifyCanExecuteChanged();
             LaunchUninstallerCommand.NotifyCanExecuteChanged();
@@ -262,8 +271,8 @@ public partial class UninstallViewModel : ViewModelBase
             var result = await _installedApplicationService.LaunchUninstallerAsync(SelectedApplication);
             AppendOutput(result.Succeeded ? result.StandardOutput : result.StandardError);
             Summary = result.Succeeded
-                ? $"Started uninstaller for {SelectedApplication.Name}"
-                : $"Uninstaller launch failed for {SelectedApplication.Name}";
+                ? Loc.F("Apps_StartedUninstaller", SelectedApplication.Name)
+                : Loc.F("Apps_UninstallerFailed", SelectedApplication.Name);
         }
         finally
         {
@@ -298,7 +307,7 @@ public partial class UninstallViewModel : ViewModelBase
         IsProgressIndeterminate = false;
         ProgressMaximum = 100;
         ProgressValue = 0;
-        CurrentTarget = "Waiting to process the first selected leftover";
+        CurrentTarget = Loc.T("Apps_WaitingFirstLeftover");
 
         try
         {
@@ -312,7 +321,7 @@ public partial class UninstallViewModel : ViewModelBase
             {
                 foreach (var result in batch.ItemResults)
                 {
-                    OutputLines.Add($"{result.Status} {result.Path} - {result.Message}");
+                    OutputLines.Add($"{LocLabels.StatusLabel(result.Status)} {result.Path} - {result.Message}");
                 }
 
                 foreach (var removed in batch.ItemResults
@@ -327,9 +336,16 @@ public partial class UninstallViewModel : ViewModelBase
                     }
                 }
 
-                LeftoverSummary = $"{batch.Outcome}: recycled {batch.RecycledCount}/{batch.TotalSelectedItems}, " +
-                    $"absent {batch.AlreadyAbsentCount}, rejected {batch.RejectedCount}, failed {batch.FailedCount} | " +
-                    $"bytes recycled {SystemTelemetryFormatter.Bytes(batch.RecycledBytes)} | operation {batch.OperationId}";
+                LeftoverSummary = Loc.F(
+                    "Apps_OutcomeSummary",
+                    LocLabels.OutcomeLabel(batch.Outcome),
+                    batch.RecycledCount,
+                    batch.TotalSelectedItems,
+                    batch.AlreadyAbsentCount,
+                    batch.RejectedCount,
+                    batch.FailedCount,
+                    SystemTelemetryFormatter.Bytes(batch.RecycledBytes),
+                    batch.OperationId);
                 OnPropertyChanged(nameof(OutputText));
                 NotifyLeftoverSelectionState();
             });
@@ -338,7 +354,7 @@ public partial class UninstallViewModel : ViewModelBase
         {
             IsBusy = false;
             IsProgressIndeterminate = false;
-            CurrentTarget = "No active target";
+            CurrentTarget = Loc.T("Apps_CurrentTargetNone");
             EndOperation();
         }
     }
@@ -347,7 +363,7 @@ public partial class UninstallViewModel : ViewModelBase
     public void Cancel()
     {
         _operationCancellation?.Cancel();
-        Summary = "Cancellation requested; waiting for the active item to finish...";
+        Summary = Loc.T("Common_Cancelling");
     }
 
     [RelayCommand]
@@ -361,8 +377,8 @@ public partial class UninstallViewModel : ViewModelBase
         {
             var result = await _moleEngineService.ExecuteCommandAsync("--version", AppendOutput);
             Summary = result.Succeeded
-                ? "Mole engine is present; this page uses native inventory and safe leftover preview because Mole uninstall is an interactive TUI"
-                : $"Mole engine check failed with exit code {result.ExitCode}; native inventory remains available";
+                ? Loc.T("Apps_EnginePresent")
+                : Loc.F("Apps_EngineCheckFailed", result.ExitCode);
         }
         finally
         {
@@ -388,7 +404,7 @@ public partial class UninstallViewModel : ViewModelBase
     partial void OnSelectedApplicationChanged(InstalledApplication? value)
     {
         Leftovers.Clear();
-        LeftoverSummary = value is null ? "No application selected" : $"Selected {value.Name}";
+        LeftoverSummary = value is null ? Loc.T("Apps_NoAppSelected") : Loc.F("Apps_Selected", value.Name);
         SyncExpandedRows();
         NotifySelectedApplicationState();
         NotifyLeftoverSelectionState();
@@ -492,7 +508,7 @@ public partial class UninstallViewModel : ViewModelBase
         {
             ProgressMaximum = 100;
             ProgressValue = Math.Clamp(progress.CompletionPercent, 0, 100);
-            CurrentTarget = progress.CurrentPath ?? "Waiting for next target";
+            CurrentTarget = progress.CurrentPath ?? Loc.T("Apps_WaitingNextTarget");
         });
     }
 

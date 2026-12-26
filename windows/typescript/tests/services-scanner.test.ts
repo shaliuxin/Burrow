@@ -443,3 +443,191 @@ describe('bounded scans and hashing', () => {
     expect(result.skipped).toBe(1);
   });
 });
+
+describe('leftover discovery and similar photos', () => {
+  it('offers only removed-app and stale app-profile folders under AppData', async () => {
+    const home = await fixture();
+    const base = path.join(home, 'AppData');
+    const roaming = path.join(base, 'Roaming');
+    const local = path.join(base, 'Local');
+    const localLow = path.join(base, 'LocalLow');
+    const old = new Date(Date.now() - 60 * 86_400_000);
+    await mkdir(path.join(roaming, 'OldNoteApp'), { recursive: true });
+    await writeFile(path.join(roaming, 'OldNoteApp', 'state.json'), '{}');
+    await utimes(path.join(roaming, 'OldNoteApp'), old, old);
+    await mkdir(path.join(local, 'StillInstalledApp', 'Cache'), { recursive: true });
+    await writeFile(path.join(local, 'StillInstalledApp', 'Cache', 'blob'), 'x');
+    const stale = path.join(local, 'AbandonedTool');
+    await mkdir(path.join(stale, 'Cache'), { recursive: true });
+    await writeFile(path.join(stale, 'Cache', 'data.bin'), '1234');
+    await utimes(stale, old, old);
+    const notes = path.join(roaming, 'PlainNotes');
+    await mkdir(notes, { recursive: true });
+    await writeFile(path.join(notes, 'todo.txt'), 'hello');
+    await utimes(notes, old, old);
+    const microsoft = path.join(local, 'Microsoft');
+    await mkdir(microsoft, { recursive: true });
+    await writeFile(path.join(microsoft, 'stale.dat'), 'x');
+    await utimes(microsoft, old, old);
+    const fresh = path.join(roaming, 'FreshCandidate');
+    await mkdir(path.join(fresh, 'Cache'), { recursive: true });
+    await writeFile(path.join(fresh, 'Cache', 'x'), 'x');
+    await mkdir(localLow);
+    const scanner = new ScanService(
+      {},
+      {
+        leftoverRoots: { base, roaming, local, localLow },
+        leftoverContext: async () => ({
+          installed: [{ name: 'Still Installed App', publisher: 'Example Corp' }],
+          previous: [{ name: 'OldNoteApp', publisher: 'Example Corp' }],
+        }),
+      },
+    );
+    await expect(scanner.scan('leftovers', base)).rejects.toThrow('fixed application-data');
+    const result = await scanner.scan('leftovers');
+    expect(result.root).toBe(await realpath(base));
+    expect(result.entries.map((entry) => entry.name).sort()).toEqual([
+      'AbandonedTool',
+      'OldNoteApp',
+    ]);
+    const byName = new Map(result.entries.map((entry) => [entry.name, entry]));
+    expect(byName.get('OldNoteApp')?.category).toBe('Leftover data · previously installed app');
+    expect(byName.get('OldNoteApp')?.bytes).toBe(Buffer.byteLength('{}'));
+    expect(byName.get('AbandonedTool')?.category).toBe('Leftover data · stale app data');
+    const oldApp = path.join(roaming, 'OldNoteApp');
+    expect(await scanner.validateRecycle(result.id, [byName.get('OldNoteApp')!.id])).toHaveLength(
+      1,
+    );
+    await writeFile(path.join(oldApp, 'state.json'), '{"changed":true}');
+    await expect(
+      scanner.revalidateEntry(result.id, byName.get('OldNoteApp')!.id),
+    ).rejects.toThrow('changed');
+  });
+  it('groups similar photos by perceptual hash and keeps one unselected per group', async () => {
+    const root = await fixture();
+    await writeFile(path.join(root, 'beach-a.jpg'), 'photo-a');
+    await writeFile(path.join(root, 'beach-b.jpg'), 'photo-b-longer');
+    await writeFile(path.join(root, 'unique.png'), 'unique-photo');
+    await writeFile(path.join(root, 'notes.txt'), 'ignore me');
+    const hashes: Record<string, string> = {
+      'beach-a.jpg': 'ffffffffffffffff',
+      'beach-b.jpg': 'fffffffffffffffe',
+      'unique.png': '0000000000000000',
+    };
+    const scanner = new ScanService(
+      {},
+      { photoHash: async (file) => hashes[path.basename(file)] ?? null },
+    );
+    await expect(scanner.scan('photos', path.join(root, 'missing'))).rejects.toThrow();
+    const result = await scanner.scan('photos', root);
+    expect(result.entries.map((entry) => entry.name).sort()).toEqual(['beach-a.jpg', 'beach-b.jpg']);
+    const [first, second] = result.entries;
+    expect(first.group).toBeTruthy();
+    expect(first.group).toBe(second.group);
+    expect(first.category).toBe('Similar photos');
+    await expect(scanner.validateRecycle(result.id, [first.id, second.id])).rejects.toThrow(
+      'Keep at least one',
+    );
+    expect((await scanner.validateRecycle(result.id, [first.id])).map((entry) => entry.id)).toEqual(
+      [first.id],
+    );
+    await writeFile(path.join(root, second.name), 'tampered keeper');
+    await expect(scanner.revalidateEntry(result.id, first.id)).rejects.toThrow('No unchanged');
+    await writeFile(path.join(root, first.name), 'tampered selection');
+    await expect(scanner.revalidateEntry(result.id, first.id)).rejects.toThrow();
+  });
+});
+
+describe('leftover discovery and similar photos', () => {
+  it('offers only removed-app and stale app-profile folders under AppData', async () => {
+    const home = await fixture();
+    const base = path.join(home, 'AppData');
+    const roaming = path.join(base, 'Roaming');
+    const local = path.join(base, 'Local');
+    const localLow = path.join(base, 'LocalLow');
+    const old = new Date(Date.now() - 60 * 86_400_000);
+    await mkdir(path.join(roaming, 'OldNoteApp'), { recursive: true });
+    await writeFile(path.join(roaming, 'OldNoteApp', 'state.json'), '{}');
+    await utimes(path.join(roaming, 'OldNoteApp'), old, old);
+    await mkdir(path.join(local, 'StillInstalledApp', 'Cache'), { recursive: true });
+    await writeFile(path.join(local, 'StillInstalledApp', 'Cache', 'blob'), 'x');
+    const stale = path.join(local, 'AbandonedTool');
+    await mkdir(path.join(stale, 'Cache'), { recursive: true });
+    await writeFile(path.join(stale, 'Cache', 'data.bin'), '1234');
+    await utimes(stale, old, old);
+    const notes = path.join(roaming, 'PlainNotes');
+    await mkdir(notes, { recursive: true });
+    await writeFile(path.join(notes, 'todo.txt'), 'hello');
+    await utimes(notes, old, old);
+    const microsoft = path.join(local, 'Microsoft');
+    await mkdir(microsoft, { recursive: true });
+    await writeFile(path.join(microsoft, 'stale.dat'), 'x');
+    await utimes(microsoft, old, old);
+    const fresh = path.join(roaming, 'FreshCandidate');
+    await mkdir(path.join(fresh, 'Cache'), { recursive: true });
+    await writeFile(path.join(fresh, 'Cache', 'x'), 'x');
+    await mkdir(localLow);
+    const scanner = new ScanService(
+      {},
+      {
+        leftoverRoots: { base, roaming, local, localLow },
+        leftoverContext: async () => ({
+          installed: [{ name: 'Still Installed App', publisher: 'Example Corp' }],
+          previous: [{ name: 'OldNoteApp', publisher: 'Example Corp' }],
+        }),
+      },
+    );
+    await expect(scanner.scan('leftovers', base)).rejects.toThrow('fixed application-data');
+    const result = await scanner.scan('leftovers');
+    expect(result.root).toBe(await realpath(base));
+    expect(result.entries.map((entry) => entry.name).sort()).toEqual([
+      'AbandonedTool',
+      'OldNoteApp',
+    ]);
+    const byName = new Map(result.entries.map((entry) => [entry.name, entry]));
+    expect(byName.get('OldNoteApp')?.category).toBe('Leftover data · previously installed app');
+    expect(byName.get('OldNoteApp')?.bytes).toBe(Buffer.byteLength('{}'));
+    expect(byName.get('AbandonedTool')?.category).toBe('Leftover data · stale app data');
+    const oldApp = path.join(roaming, 'OldNoteApp');
+    expect(await scanner.validateRecycle(result.id, [byName.get('OldNoteApp')!.id])).toHaveLength(
+      1,
+    );
+    await writeFile(path.join(oldApp, 'state.json'), '{"changed":true}');
+    await expect(
+      scanner.revalidateEntry(result.id, byName.get('OldNoteApp')!.id),
+    ).rejects.toThrow('changed');
+  });
+  it('groups similar photos by perceptual hash and keeps one unselected per group', async () => {
+    const root = await fixture();
+    await writeFile(path.join(root, 'beach-a.jpg'), 'photo-a');
+    await writeFile(path.join(root, 'beach-b.jpg'), 'photo-b-longer');
+    await writeFile(path.join(root, 'unique.png'), 'unique-photo');
+    await writeFile(path.join(root, 'notes.txt'), 'ignore me');
+    const hashes: Record<string, string> = {
+      'beach-a.jpg': 'ffffffffffffffff',
+      'beach-b.jpg': 'fffffffffffffffe',
+      'unique.png': '0000000000000000',
+    };
+    const scanner = new ScanService(
+      {},
+      { photoHash: async (file) => hashes[path.basename(file)] ?? null },
+    );
+    await expect(scanner.scan('photos', path.join(root, 'missing'))).rejects.toThrow();
+    const result = await scanner.scan('photos', root);
+    expect(result.entries.map((entry) => entry.name).sort()).toEqual(['beach-a.jpg', 'beach-b.jpg']);
+    const [first, second] = result.entries;
+    expect(first.group).toBeTruthy();
+    expect(first.group).toBe(second.group);
+    expect(first.category).toBe('Similar photos');
+    await expect(scanner.validateRecycle(result.id, [first.id, second.id])).rejects.toThrow(
+      'Keep at least one',
+    );
+    expect((await scanner.validateRecycle(result.id, [first.id])).map((entry) => entry.id)).toEqual(
+      [first.id],
+    );
+    await writeFile(path.join(root, second.name), 'tampered keeper');
+    await expect(scanner.revalidateEntry(result.id, first.id)).rejects.toThrow('No unchanged');
+    await writeFile(path.join(root, first.name), 'tampered selection');
+    await expect(scanner.revalidateEntry(result.id, first.id)).rejects.toThrow();
+  });
+});

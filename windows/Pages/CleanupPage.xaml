@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:BurrowWin.Localization"
     xmlns:models="using:BurrowWin.Models"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     Background="{StaticResource BurrowBackgroundGreenBrush}"
@@ -40,32 +41,32 @@
                         FontFamily="{StaticResource BurrowSerifFont}"
                         FontSize="42"
                         FontWeight="SemiBold"
-                        Text="Clean" />
+                        loc:LocalizedText.Key="Cleanup_Title" />
                     <TextBlock
                         HorizontalAlignment="Center"
                         FontFamily="{StaticResource BurrowSerifFont}"
                         FontSize="20"
                         FontStyle="Italic"
                         Foreground="{StaticResource BurrowMutedBrush}"
-                        Text="Fresh air through old tunnels." />
+                        loc:LocalizedText.Key="Cleanup_Subtitle" />
                     <TextBlock
                         HorizontalAlignment="Center"
                         FontFamily="{StaticResource BurrowMonoFont}"
                         FontSize="16"
                         FontWeight="Bold"
                         Foreground="{StaticResource BurrowGoldBrush}"
-                        Text="{Binding PendingMessage}" />
+                        Text="{Binding StatusMessage}" />
                 </StackPanel>
 
                 <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="16">
                     <Button
                         Click="CleanButton_Click"
-                        Content="Clean Now"
+                        loc:LocalizedText.Key="Cleanup_CleanNow"
                         IsEnabled="{Binding CanClean}"
                         Style="{StaticResource BurrowPillButtonStyle}" />
                     <Button
                         Command="{Binding ScanCommand}"
-                        Content="Preview"
+                        loc:LocalizedText.Key="Common_Preview"
                         IsEnabled="{Binding CanPreview}"
                         Style="{StaticResource BurrowSecondaryPillButtonStyle}" />
                     <ProgressRing
@@ -87,7 +88,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="280" />
                     </Grid.RowDefinitions>
-                    <TextBlock Foreground="{StaticResource BurrowGreenBrush}" Style="{StaticResource BurrowLabelTextStyle}" Text="PREVIEW ITEMS" />
+                    <TextBlock Foreground="{StaticResource BurrowGreenBrush}" Style="{StaticResource BurrowLabelTextStyle}" loc:LocalizedText.Key="Cleanup_PreviewItems" />
                     <ListView Grid.Row="1" ItemsSource="{Binding PreviewItems}">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="models:CleanupPreviewItem">

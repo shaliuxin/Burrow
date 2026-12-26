@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:BurrowWin.Localization"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     Background="#17130D"
     Loaded="ShellPage_Loaded"
@@ -64,7 +65,7 @@
                         x:Name="CleanNavButton"
                         HorizontalAlignment="Stretch"
                         Click="TopNav_Click"
-                        Content="clean"
+                        loc:LocalizedText.Key="Shell_Nav_Clean"
                         Style="{StaticResource BurrowTopNavButtonStyle}"
                         Tag="clean" />
                     <Button
@@ -72,7 +73,7 @@
                         Grid.Column="1"
                         HorizontalAlignment="Stretch"
                         Click="TopNav_Click"
-                        Content="optimize"
+                        loc:LocalizedText.Key="Shell_Nav_Optimize"
                         Style="{StaticResource BurrowTopNavButtonStyle}"
                         Tag="optimize" />
                     <Button
@@ -80,7 +81,7 @@
                         Grid.Column="2"
                         HorizontalAlignment="Stretch"
                         Click="TopNav_Click"
-                        Content="apps"
+                        loc:LocalizedText.Key="Shell_Nav_Apps"
                         Style="{StaticResource BurrowTopNavButtonStyle}"
                         Tag="apps" />
                     <Button
@@ -88,7 +89,7 @@
                         Grid.Column="3"
                         HorizontalAlignment="Stretch"
                         Click="TopNav_Click"
-                        Content="analyze"
+                        loc:LocalizedText.Key="Shell_Nav_Analyze"
                         Style="{StaticResource BurrowTopNavButtonStyle}"
                         Tag="analyze" />
                 </Grid>

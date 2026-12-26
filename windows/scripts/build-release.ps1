@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "v0.1.0-preview.1",
+    [string]$Version = "v0.10.1",
     [ValidateSet("win-x64")]
     [string]$Runtime = "win-x64",
     [ValidateSet("Release", "Debug")]
@@ -11,6 +11,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
+$repoRoot = Split-Path -Parent $root
 $platform = "x64"
 $packageIdentifier = "Caezium.Burrow"
 $packageName = "Burrow"
@@ -120,9 +121,6 @@ InstallModes:
 - silentWithProgress
 UpgradeBehavior: install
 ReleaseDate: $releaseDate
-Dependencies:
-  PackageDependencies:
-  - PackageIdentifier: Microsoft.DotNet.DesktopRuntime.8
 AppsAndFeaturesEntries:
 - DisplayName: Burrow
   Publisher: Caezium
@@ -205,7 +203,7 @@ Invoke-Step "Publish portable payload" {
         -c $Configuration `
         -p:Platform=$platform `
         -r $Runtime `
-        --self-contained false `
+        --self-contained true `
         -o $stage `
         -nr:false `
         -v:minimal
@@ -216,8 +214,8 @@ Invoke-Step "Verify published Mole runtime" {
 }
 
 Invoke-Step "Copy release documents" {
-    Copy-Item -LiteralPath (Join-Path $root "README.md") -Destination (Join-Path $stage "README.md") -Force
-    Copy-Item -LiteralPath (Join-Path $root "LICENSE") -Destination (Join-Path $stage "LICENSE") -Force
+    Copy-Item -LiteralPath (Join-Path $repoRoot "README.md") -Destination (Join-Path $stage "README.md") -Force
+    Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination (Join-Path $stage "LICENSE") -Force
     Copy-Item -LiteralPath (Join-Path $root "BURROW_WINDOWS_ALIGNMENT.md") -Destination (Join-Path $stage "BURROW_WINDOWS_ALIGNMENT.md") -Force
     Copy-Item -LiteralPath (Join-Path $root "docs\mole-windows-gap.md") -Destination (Join-Path $stage "MOLE_WINDOWS_GAP.md") -Force
     Copy-Item -LiteralPath (Join-Path $root "packaging\windows\RELEASE_NOTES_TEMPLATE.md") -Destination $notesPath -Force

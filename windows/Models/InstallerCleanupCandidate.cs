@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using BurrowWin.Services;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Models;
 
@@ -33,7 +34,9 @@ public partial class InstallerCleanupCandidate : ObservableObject
 
     public string LastTouchedText => LastWriteTime.ToLocalTime().ToString("yyyy-MM-dd");
 
-    public string DetailLine => $"{SizeText} - {Kind} - {Path}";
+    public string KindText => LocLabels.InstallerKindLabel(Kind);
+
+    public string DetailLine => $"{SizeText} - {KindText} - {Path}";
 
     [ObservableProperty]
     private bool isSelected = true;

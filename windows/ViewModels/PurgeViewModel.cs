@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using BurrowWin.Models;
 using BurrowWin.Services;
+using BurrowWin.Localization;
 
 namespace BurrowWin.ViewModels;
 
@@ -36,16 +37,16 @@ public partial class PurgeViewModel : ViewModelBase
     private bool canRemove;
 
     [ObservableProperty]
-    private string summary = "Ready to scan project artifacts";
+    private string summary = Loc.T("Purge_Ready");
 
     [ObservableProperty]
-    private string selectedSummary = "0 projects";
+    private string selectedSummary = Loc.T("Purge_ZeroProjects");
 
     [ObservableProperty]
-    private string engineSummary = "Mole Windows purge is interactive; BurrowWin previews project artifacts using the same Windows rules.";
+    private string engineSummary = Loc.T("Purge_EngineSummary");
 
     [ObservableProperty]
-    private string currentTarget = "No active target";
+    private string currentTarget = Loc.T("Purge_CurrentTargetNone");
 
     [ObservableProperty]
     private int progressValue;
@@ -72,15 +73,15 @@ public partial class PurgeViewModel : ViewModelBase
 
         var startedAt = Stopwatch.GetTimestamp();
         var succeeded = false;
-        var historySummary = "Purge preview did not finish";
+        var historySummary = Loc.T("Purge_HistoryNotFinished");
 
         IsBusy = true;
         CanRemove = false;
         ClearProjects();
         OutputLines.Clear();
         OnPropertyChanged(nameof(OutputText));
-        Summary = "Scanning project artifacts...";
-        CurrentTarget = "Scanning project roots";
+        Summary = Loc.T("Purge_Scanning");
+        CurrentTarget = Loc.T("Purge_ScanningRoots");
         IsProgressIndeterminate = true;
         BeginOperation();
 
@@ -88,8 +89,8 @@ public partial class PurgeViewModel : ViewModelBase
         {
             var availability = _moleEngineService.GetAvailability();
             EngineSummary = availability.IsAvailable
-                ? $"Mole engine available at {availability.Path}; purge preview uses non-interactive Windows rules."
-                : $"{availability.Message} Purge preview still uses local Windows artifact rules.";
+                ? Loc.F("Purge_EngineAvailable", availability.Path)
+                : Loc.F("Purge_EngineFallback", availability.Message);
 
             var projects = await _purgeArtifactService.PreviewAsync(
                 cancellationToken: _operationCancellation!.Token).ConfigureAwait(false);
@@ -111,7 +112,7 @@ public partial class PurgeViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
-            historySummary = "Purge preview cancelled before completion";
+            historySummary = Loc.T("Purge_HistoryCancelled");
             RunOnUiThread(() => Summary = historySummary);
         }
         finally
@@ -127,7 +128,7 @@ public partial class PurgeViewModel : ViewModelBase
             {
                 IsBusy = false;
                 IsProgressIndeterminate = false;
-                CurrentTarget = "No active target";
+                CurrentTarget = Loc.T("Purge_CurrentTargetNone");
                 UpdateSelectionState();
                 EndOperation();
             });
@@ -154,18 +155,18 @@ public partial class PurgeViewModel : ViewModelBase
         }
 
         var startedAt = Stopwatch.GetTimestamp();
-        var historySummary = "Purge removal did not finish";
+        var historySummary = Loc.T("Purge_RemovalNotFinished");
 
         IsBusy = true;
         CanRemove = false;
         OutputLines.Clear();
         OnPropertyChanged(nameof(OutputText));
-        Summary = "Removing selected project artifacts...";
+        Summary = Loc.T("Purge_Removing");
         BeginOperation();
         IsProgressIndeterminate = false;
         ProgressMaximum = 100;
         ProgressValue = 0;
-        CurrentTarget = "Waiting to process the first selected artifact";
+        CurrentTarget = Loc.T("Purge_WaitingFirstArtifact");
 
         try
         {
@@ -175,13 +176,13 @@ public partial class PurgeViewModel : ViewModelBase
                 authorization,
                 progress,
                 _operationCancellation!.Token).ConfigureAwait(false);
-            historySummary = BuildRemovalSummary(batch, "artifacts");
+            historySummary = BuildRemovalSummary(batch, Loc.T("Purge_NounArtifacts"));
 
             RunOnUiThread(() =>
             {
                 foreach (var result in batch.ItemResults)
                 {
-                    OutputLines.Add($"{result.Status}: {result.Path} {result.Message}");
+                    OutputLines.Add($"{LocLabels.StatusLabel(result.Status)}: {result.Path} {result.Message}");
                 }
 
                 Summary = historySummary;
@@ -201,7 +202,7 @@ public partial class PurgeViewModel : ViewModelBase
             {
                 IsBusy = false;
                 IsProgressIndeterminate = false;
-                CurrentTarget = "No active target";
+                CurrentTarget = Loc.T("Purge_CurrentTargetNone");
                 UpdateSelectionState();
                 EndOperation();
             });
@@ -212,7 +213,7 @@ public partial class PurgeViewModel : ViewModelBase
     public void Cancel()
     {
         _operationCancellation?.Cancel();
-        Summary = "Cancellation requested; waiting for the active item to finish...";
+        Summary = Loc.T("Common_Cancelling");
     }
 
     [RelayCommand]
@@ -247,8 +248,8 @@ public partial class PurgeViewModel : ViewModelBase
             RunOnUiThread(() =>
             {
                 EngineSummary = result.Succeeded
-                    ? "Mole purge is present; its Windows command is interactive, so BurrowWin uses a safe preview list before deleting artifacts."
-                    : $"Mole purge help failed with exit code {result.ExitCode}; local preview remains available.";
+                    ? Loc.T("Purge_EnginePresent")
+                    : Loc.F("Purge_EnginePresentFailed", result.ExitCode);
             });
         }
         finally
@@ -269,7 +270,7 @@ public partial class PurgeViewModel : ViewModelBase
     {
         var selected = Projects.Where(project => project.IsSelected).ToList();
         var selectedBytes = selected.Sum(project => project.TotalSizeBytes);
-        SelectedSummary = $"{selected.Count} projects - {SystemTelemetryFormatter.Bytes(selectedBytes)}";
+        SelectedSummary = Loc.F("Purge_ProjectsSummary", selected.Count, SystemTelemetryFormatter.Bytes(selectedBytes));
         CanRemove = selected.Count > 0 && !IsBusy;
     }
 
@@ -288,19 +289,27 @@ public partial class PurgeViewModel : ViewModelBase
     {
         if (projects.Count == 0)
         {
-            return "No cleanable project artifacts found";
+            return Loc.T("Purge_NoneFound");
         }
 
         var totalBytes = projects.Sum(project => project.TotalSizeBytes);
         var totalArtifacts = projects.Sum(project => project.ArtifactCount);
-        return $"{projects.Count} projects - {totalArtifacts} artifacts - {SystemTelemetryFormatter.Bytes(totalBytes)}";
+        return Loc.F("Purge_PreviewSummary", projects.Count, totalArtifacts, SystemTelemetryFormatter.Bytes(totalBytes));
     }
 
     private static string BuildRemovalSummary(DeletionBatchResult batch, string noun)
     {
-        return $"{batch.Outcome}: recycled {batch.RecycledCount}/{batch.TotalSelectedItems} {noun}, " +
-               $"absent {batch.AlreadyAbsentCount}, rejected {batch.RejectedCount}, failed {batch.FailedCount}, " +
-               $"recycled {SystemTelemetryFormatter.Bytes(batch.RecycledBytes)} (operation {batch.OperationId})";
+        return Loc.F(
+            "Purge_RemovalSummary",
+            LocLabels.OutcomeLabel(batch.Outcome),
+            batch.RecycledCount,
+            batch.TotalSelectedItems,
+            noun,
+            batch.AlreadyAbsentCount,
+            batch.RejectedCount,
+            batch.FailedCount,
+            SystemTelemetryFormatter.Bytes(batch.RecycledBytes),
+            batch.OperationId);
     }
 
     private void ApplyProgress(DeletionProgress progress)
@@ -309,7 +318,7 @@ public partial class PurgeViewModel : ViewModelBase
         {
             ProgressMaximum = 100;
             ProgressValue = Math.Clamp(progress.CompletionPercent, 0, 100);
-            CurrentTarget = progress.CurrentPath ?? "Waiting for next target";
+            CurrentTarget = progress.CurrentPath ?? Loc.T("Purge_WaitingNextTarget");
         });
     }
 

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Models;
 
@@ -29,6 +30,10 @@ public sealed class BurrowSettings
     /// matching the macOS app; see Services/AppTelemetry.cs.
     public bool TelemetryEnabled { get; set; } = true;
 
+    /// UI language preference: "system" (follow Windows display language),
+    /// "zh-Hans" (Simplified Chinese) or "en" (English).
+    public string Language { get; set; } = "system";
+
     public static BurrowSettings Normalize(BurrowSettings? settings)
     {
         settings ??= new BurrowSettings();
@@ -43,7 +48,19 @@ public sealed class BurrowSettings
                 : CreateHttpServerAuthToken(),
             TrayIconEnabled = settings.TrayIconEnabled,
             McpDestructiveActionsEnabled = settings.McpDestructiveActionsEnabled,
-            TelemetryEnabled = settings.TelemetryEnabled
+            TelemetryEnabled = settings.TelemetryEnabled,
+            Language = NormalizeLanguage(settings.Language)
+        };
+    }
+
+    private static string NormalizeLanguage(string? language)
+    {
+        var normalized = language?.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "zh" or "zh-cn" or "zh-hans" or "zh-hans-cn" or "chinese" => "zh-Hans",
+            "en" or "en-us" or "en-gb" or "english" => "en",
+            _ => "system"
         };
     }
 

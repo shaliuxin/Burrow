@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using BurrowWin.Services;
 using BurrowWin.ViewModels;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Pages;
 
@@ -45,10 +46,10 @@ public sealed partial class CleanupPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Clean with Mole",
-            Content = "This runs `mo clean` and may delete cache, temp, and log files reported by Mole.",
-            PrimaryButtonText = "Clean",
-            CloseButtonText = "Cancel",
+            Title = Loc.T("Dlg_Clean_Title"),
+            Content = Loc.T("Dlg_Clean_Content"),
+            PrimaryButtonText = Loc.T("Dlg_Clean_Primary"),
+            CloseButtonText = Loc.T("Common_Cancel"),
             DefaultButton = ContentDialogButton.Close
         };
 

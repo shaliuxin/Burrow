@@ -1,3 +1,4 @@
+using BurrowWin.Localization;
 using BurrowWin.Models;
 
 namespace BurrowWin.Services;
@@ -35,9 +36,9 @@ public static class TrayHudStatusFormatter
         if (snapshot is null)
         {
             return (
-                "No telemetry sample yet",
+                Loc.T("Hud_NoSample"),
                 "--",
-                "warming up",
+                Loc.T("Hud_WarmingUp"),
                 "--",
                 "--",
                 "--",
@@ -54,13 +55,16 @@ public static class TrayHudStatusFormatter
             .ToArray();
 
         return (
-            $"Updated {snapshot.CapturedAt.ToLocalTime():HH:mm:ss}",
+            Loc.F("Hud_Updated", snapshot.CapturedAt.ToLocalTime().ToString("HH:mm:ss")),
             score.ToString(),
-            score >= 80 ? "Good" : score >= 60 ? "Watch" : "Busy",
+            LocLabels.HealthLabel(score),
             SystemTelemetryFormatter.Percent(snapshot.CpuUsagePercent),
             SystemTelemetryFormatter.Percent(snapshot.MemoryUsagePercent),
             SystemTelemetryFormatter.Percent(snapshot.DiskUsagePercent),
-            $"{SystemTelemetryFormatter.Rate(snapshot.NetworkReceivedBytesPerSecond)} down / {SystemTelemetryFormatter.Rate(snapshot.NetworkSentBytesPerSecond)} up",
+            Loc.F(
+                "Hud_NetRate",
+                SystemTelemetryFormatter.Rate(snapshot.NetworkReceivedBytesPerSecond),
+                SystemTelemetryFormatter.Rate(snapshot.NetworkSentBytesPerSecond)),
             topProcesses);
     }
 
@@ -68,11 +72,11 @@ public static class TrayHudStatusFormatter
     {
         if (activity is null)
         {
-            return ("No activity", "Burrow has not recorded an operation yet.");
+            return (Loc.T("Hud_NoActivity"), Loc.T("Hud_NoActivityDetail"));
         }
 
         return (
-            $"{activity.Operation} - {activity.ResultText}",
+            $"{LocLabels.OperationLabel(activity.Operation)} - {activity.ResultText}",
             $"{activity.TimestampUtc.ToLocalTime():HH:mm:ss} - {activity.Summary}");
     }
 }

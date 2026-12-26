@@ -19,25 +19,27 @@ import {
 } from 'lucide-react';
 import { api } from './lib/api';
 import { errorMessage } from './lib/format';
+import { applyLanguagePreference, useI18n } from './lib/i18n';
 import { DEFAULT_SETTINGS, type Route, type Settings, type Snapshot } from './shared/contracts';
 import { MonitorPage } from './components/MonitorPage';
 import { SettingsPage } from './components/SettingsPage';
 import { ToolPage } from './components/ToolPages';
 
 const tools = [
-  { id: 'clean', name: 'Clean', icon: Sparkles, color: '#35C2A5' },
-  { id: 'optimize', name: 'Optimize', icon: WandSparkles, color: '#8E84F0' },
-  { id: 'apps', name: 'Apps', icon: Package, color: '#F0714E' },
-  { id: 'analyze', name: 'Analyze', icon: LayoutGrid, color: '#4FA3E3' },
-  { id: 'duplicates', name: 'Duplicates', icon: Copy, color: '#DB7E9C' },
-  { id: 'leftovers', name: 'Leftovers', icon: HardDrive, color: '#B7BE5A' },
-  { id: 'photos', name: 'Similar Photos', icon: Images, color: '#D57BC4' },
-  { id: 'ports', name: 'Ports', icon: Network, color: '#B58BD6' },
-  { id: 'network', name: 'Network', icon: ArrowUpDown, color: '#6E8FE0' },
-  { id: 'connectivity', name: 'Get Online', icon: Wifi, color: '#4FC3D9' },
+  { id: 'clean', nameKey: 'tool.clean', icon: Sparkles, color: '#35C2A5' },
+  { id: 'optimize', nameKey: 'tool.optimize', icon: WandSparkles, color: '#8E84F0' },
+  { id: 'apps', nameKey: 'tool.apps', icon: Package, color: '#F0714E' },
+  { id: 'analyze', nameKey: 'tool.analyze', icon: LayoutGrid, color: '#4FA3E3' },
+  { id: 'duplicates', nameKey: 'tool.duplicates', icon: Copy, color: '#DB7E9C' },
+  { id: 'leftovers', nameKey: 'tool.leftovers', icon: HardDrive, color: '#B7BE5A' },
+  { id: 'photos', nameKey: 'tool.photos', icon: Images, color: '#D57BC4' },
+  { id: 'ports', nameKey: 'tool.ports', icon: Network, color: '#B58BD6' },
+  { id: 'network', nameKey: 'tool.network', icon: ArrowUpDown, color: '#6E8FE0' },
+  { id: 'connectivity', nameKey: 'tool.connectivity', icon: Wifi, color: '#4FC3D9' },
 ] as const;
 const validRoutes: string[] = ['monitor', 'settings', ...tools.map((t) => t.id)];
 export default function App() {
+  const { lang, t } = useI18n();
   const [route, setRoute] = useState<Route>('monitor');
   const [previous, setPrevious] = useState<Route>('monitor');
   const [visited, setVisited] = useState<Route[]>([]);
@@ -54,10 +56,18 @@ export default function App() {
       setVisited((all) => (all.includes(next) ? all : [...all, next]));
   }, []);
   useEffect(() => {
+    document.title = t('app.title');
+    document.documentElement.lang = lang;
+  }, [lang, t]);
+  useEffect(() => {
     let active = true;
     api
       .getSettings()
-      .then((value) => active && setSettings(value))
+      .then((value) => {
+        if (!active) return;
+        setSettings({ ...DEFAULT_SETTINGS, ...value });
+        applyLanguagePreference(value.language);
+      })
       .catch((e) => active && setError(errorMessage(e)));
     api
       .getSnapshot()
@@ -117,19 +127,17 @@ export default function App() {
           burrow <span className="titlebar-platform">/ windows</span>
         </span>
         <div className="titlebar-right">
-          {api.mode === 'preview' && (
-            <span className="preview-label">UI preview · example data</span>
-          )}
+          {api.mode === 'preview' && <span className="preview-label">{t('app.previewLabel')}</span>}
           {api.mode === 'desktop' && (
             <div className="window-controls">
-              <button aria-label="Minimize window" onClick={() => control('minimize')}>
+              <button aria-label={t('app.minimize')} onClick={() => control('minimize')}>
                 <Minus size={15} />
               </button>
-              <button aria-label="Maximize or restore window" onClick={() => control('maximize')}>
+              <button aria-label={t('app.maximize')} onClick={() => control('maximize')}>
                 <Square size={12} />
               </button>
               <button
-                aria-label="Close window"
+                aria-label={t('app.close')}
                 className="close-window"
                 onClick={() => control('close')}
               >
@@ -140,43 +148,46 @@ export default function App() {
         </div>
       </header>
       <a className="skip-link" href="#main-content">
-        Skip to content
+        {t('app.skip')}
       </a>
-      <nav className="floating-rail" aria-label="Main navigation">
+      <nav className="floating-rail" aria-label={t('app.mainNav')}>
         <button
           className={`rail-button brand-button ${route === 'monitor' ? 'selected' : ''}`}
-          aria-label="Monitor"
+          aria-label={t('app.monitor')}
           aria-current={route === 'monitor' ? 'page' : undefined}
           onClick={() => navigate('monitor')}
         >
           <span className="burrow-mark" />
-          <span className="rail-tooltip">Monitor</span>
+          <span className="rail-tooltip">{t('app.monitor')}</span>
         </button>
         <div className="rail-divider" />
         <div className="rail-tools">
-          {tools.map((tool) => (
-            <button
-              key={tool.id}
-              className={`rail-button ${route === tool.id ? 'selected' : ''}`}
-              style={{ '--tool-accent': tool.color } as CSSProperties}
-              aria-label={tool.name}
-              aria-current={route === tool.id ? 'page' : undefined}
-              onClick={() => navigate(tool.id)}
-            >
-              <tool.icon size={19} strokeWidth={1.7} />
-              <span className="rail-tooltip">{tool.name}</span>
-            </button>
-          ))}
+          {tools.map((tool) => {
+            const name = t(tool.nameKey);
+            return (
+              <button
+                key={tool.id}
+                className={`rail-button ${route === tool.id ? 'selected' : ''}`}
+                style={{ '--tool-accent': tool.color } as CSSProperties}
+                aria-label={name}
+                aria-current={route === tool.id ? 'page' : undefined}
+                onClick={() => navigate(tool.id)}
+              >
+                <tool.icon size={19} strokeWidth={1.7} />
+                <span className="rail-tooltip">{name}</span>
+              </button>
+            );
+          })}
         </div>
         <button
           className={`rail-button settings-button ${route === 'settings' ? 'selected' : ''}`}
-          aria-label="Settings"
+          aria-label={t('app.settings')}
           aria-current={route === 'settings' ? 'page' : undefined}
           onClick={() => navigate('settings')}
         >
           <SettingsIcon size={19} />
           <span className="rail-tooltip">
-            Settings <kbd>Ctrl ,</kbd>
+            {t('app.settings')} <kbd>Ctrl ,</kbd>
           </span>
         </button>
       </nav>
@@ -184,7 +195,7 @@ export default function App() {
         {error && (
           <div className="error-banner" role="alert">
             {error}
-            <button aria-label="Dismiss error" onClick={() => setError('')}>
+            <button aria-label={t('app.dismissError')} onClick={() => setError('')}>
               <X size={16} />
             </button>
           </div>
@@ -202,7 +213,8 @@ export default function App() {
             settings={settings}
             onSave={async (value) => {
               const saved = await api.saveSettings(value);
-              setSettings(saved);
+              applyLanguagePreference(saved.language);
+              setSettings({ ...DEFAULT_SETTINGS, ...saved });
             }}
           />
         )}
@@ -211,14 +223,14 @@ export default function App() {
         <span>
           <span className="status-dot" />
           {api.mode === 'preview'
-            ? 'Design preview'
+            ? t('app.modePreview')
             : snapshot
-              ? `${snapshot.hostname} · Connected`
-              : 'Connecting to your system'}
+              ? t('app.connected', { hostname: snapshot.hostname })
+              : t('app.connecting')}
         </span>
         <span>
-          Local to your computer{' '}
-          <button aria-label="About this preview" onClick={() => setHelp(true)}>
+          {t('app.localOnly')}{' '}
+          <button aria-label={t('app.aboutPreview')} onClick={() => setHelp(true)}>
             <CircleHelp size={13} />
           </button>
         </span>
@@ -229,25 +241,20 @@ export default function App() {
             className="panel about-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="About Burrow"
+            aria-label={t('app.aboutAria')}
             onKeyDown={(e) => {
               if (e.key === 'Tab') e.preventDefault();
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <Monitor size={28} />
-            <h2>Make room for what matters.</h2>
-            <p>
-              Burrow for Windows brings the macOS interface to a TypeScript desktop app. System data
-              and activity stay on your computer.
-            </p>
+            <h2>{t('app.aboutTitle')}</h2>
+            <p>{t('app.aboutBody')}</p>
             <p className="muted">
-              {api.mode === 'preview'
-                ? 'This browser preview uses example data. Launch the desktop app for real metrics and scans.'
-                : 'This is the first TypeScript preview. Features awaiting Windows integration are identified in their tool pages.'}
+              {api.mode === 'preview' ? t('app.aboutPreviewNote') : t('app.aboutDesktopNote')}
             </p>
             <button className="button primary" autoFocus onClick={() => setHelp(false)}>
-              Got it
+              {t('app.gotIt')}
             </button>
           </div>
         </div>

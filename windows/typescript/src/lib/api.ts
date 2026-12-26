@@ -65,23 +65,51 @@ const preview: BurrowAPI = {
             ? ['Projects', 'Downloads', 'Documents', 'Pictures', 'Videos']
             : kind === 'duplicates'
               ? ['report.pdf', 'report-copy.pdf', 'report-backup.pdf']
-              : ['old-session.tmp', 'installer-cache', 'crash-report.tmp'];
+              : kind === 'leftovers'
+                ? ['OldNoteApp', 'PixelForge', 'StreamBox']
+                : kind === 'photos'
+                  ? ['IMG_2041.jpg', 'IMG_2041-copy.jpg', 'IMG_2041-edit.jpg', 'Beach.png', 'Beach-2.png']
+                  : ['old-session.tmp', 'installer-cache', 'crash-report.tmp'];
     const previewRoot =
       root ??
-      (kind === 'clean' ? 'C:\\Users\\You\\AppData\\Local\\Temp' : 'C:\\Users\\You\\Downloads');
+      (kind === 'clean'
+        ? 'C:\\Users\\You\\AppData\\Local\\Temp'
+        : kind === 'leftovers'
+          ? 'C:\\Users\\You\\AppData'
+          : kind === 'photos'
+            ? 'C:\\Users\\You\\Pictures'
+            : 'C:\\Users\\You\\Downloads');
     const entries = cancelled
       ? []
       : names.map((name, index) => ({
           id: `preview-${index}`,
           name,
-          path: `${previewRoot}\\${name}`,
+          path:
+            kind === 'leftovers'
+              ? `${previewRoot}\\${index % 2 ? 'Local' : 'Roaming'}\\${name}`
+              : `${previewRoot}\\${name}`,
           bytes:
             (kind === 'duplicates' ? 1 : names.length - index) *
             (kind === 'analyze' ? 4.6 * GB : 0.24 * GB),
-          category: kind === 'clean' ? 'Temporary files · older than 7 days' : kind,
+          category:
+            kind === 'clean'
+              ? 'Temporary files · older than 7 days'
+              : kind === 'leftovers'
+                ? 'Leftover data · previously installed app'
+                : kind === 'photos'
+                  ? 'Similar photos'
+                  : kind,
           modified: Date.now() - 86400000 * 45,
-          isDirectory: kind === 'analyze' || kind === 'purge' || (kind === 'clean' && index === 1),
-          ...(kind === 'duplicates' ? { group: 'example-match' } : {}),
+          isDirectory:
+            kind === 'analyze' ||
+            kind === 'purge' ||
+            kind === 'leftovers' ||
+            (kind === 'clean' && index === 1),
+          ...(kind === 'duplicates'
+            ? { group: 'example-match' }
+            : kind === 'photos'
+              ? { group: index < 3 ? 'sim-preview-1' : 'sim-preview-2' }
+              : {}),
         }));
     return {
       id: 'preview-scan',
@@ -131,6 +159,22 @@ const preview: BurrowAPI = {
     },
   ],
   optimize: unavailable,
+  checkup: async () => ({
+    timestamp: Date.now(),
+    tempBytes: 0.72 * GB,
+    tempCount: 3,
+    tempTruncated: false,
+    startupCount: 8,
+    isAdmin: false,
+    diagnostics: [
+      {
+        name: 'Example network adapter',
+        status: 'pass',
+        detail: 'Ethernet · 192.168.1.42. Preview data; no network checks were performed.',
+      },
+    ],
+  }),
+  thumbnail: async () => null,
   windowAction: async () => {},
   onSnapshot: () => () => {},
   onScanProgress: () => () => {},

@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Navigation;
 using BurrowWin.Services;
 using BurrowWin.Ui;
 using BurrowWin.ViewModels;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Views;
 
@@ -21,6 +22,9 @@ public sealed partial class ShellPage : Page
 
     public ShellViewModel ViewModel { get; }
 
+    /// <summary>Route to open when this shell instance is (re)built, e.g. after a language switch.</summary>
+    public string? PendingRoute { get; set; }
+
     public void InitializeForWindow(Window window)
     {
         window.ExtendsContentIntoTitleBar = true;
@@ -32,8 +36,10 @@ public sealed partial class ShellPage : Page
         _navigationService.Initialize(ContentFrame);
         if (ContentFrame.Content is null)
         {
-            ViewModel.NavigateCommand.Execute("status");
-            UpdateSelectedRoute("status");
+            var initialRoute = string.IsNullOrWhiteSpace(PendingRoute) ? "status" : PendingRoute!;
+            PendingRoute = null;
+            ViewModel.NavigateCommand.Execute(initialRoute);
+            UpdateSelectedRoute(initialRoute);
         }
 
         BurrowButtonVisualState.FreezeTree(this);

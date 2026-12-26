@@ -42,6 +42,7 @@ describe('local settings, activity and telemetry history', () => {
       sampleInterval: -5,
       retentionDays: 5_000,
       minimizeToTray: false,
+      language: 'zh-Hans',
     });
     const reopened = new LocalStore(root);
     await reopened.init();
@@ -50,11 +51,40 @@ describe('local settings, activity and telemetry history', () => {
       sampleInterval: 2,
       retentionDays: 90,
       minimizeToTray: false,
+      language: 'zh-Hans',
     });
     expect(JSON.parse(await readFile(path.join(root, 'burrow-state.json'), 'utf8')).version).toBe(
       1,
     );
     expect(sanitizeSettings({ theme: 'unsafe', sampleInterval: NaN })).toEqual(DEFAULT_SETTINGS);
+    expect(
+      sanitizeSettings({ ...DEFAULT_SETTINGS, language: 'zh-cn' as never }).language,
+    ).toBe('zh-Hans');
+    expect(
+      sanitizeSettings({ ...DEFAULT_SETTINGS, language: 'english' as never }).language,
+    ).toBe('en');
+    expect(sanitizeSettings({ ...DEFAULT_SETTINGS, language: 'unsafe' as never }).language).toBe(
+      'system',
+    );
+  });
+  it('restores an existing store without a language preference as following the system', async () => {
+    const root = await fixture();
+    const legacy = {
+      version: 1,
+      settings: { theme: 'light', sampleInterval: 5, retentionDays: 7, minimizeToTray: false },
+      history: [],
+      activity: [],
+    };
+    await writeFile(path.join(root, 'burrow-state.json'), JSON.stringify(legacy));
+    const store = new LocalStore(root);
+    await store.init();
+    expect(store.getSettings()).toEqual({
+      theme: 'light',
+      sampleInterval: 5,
+      retentionDays: 7,
+      minimizeToTray: false,
+      language: 'system',
+    });
   });
   it('downsamples history, strips process names, and bounds activity', async () => {
     const store = new LocalStore(await fixture());
@@ -131,5 +161,47 @@ describe('local settings, activity and telemetry history', () => {
     const reopened = new LocalStore(root);
     await reopened.init();
     expect(reopened.getSettings().theme).toBe('light');
+  });
+});
+
+describe('known app inventory for leftover detection', () => {
+  it('remembers installed apps, skips empty names and persists across restarts', async () => {
+    const root = await fixture();
+    const store = new LocalStore(root);
+    await store.init();
+    expect(store.getKnownApps()).toEqual([]);
+    store.rememberApps([
+      { name: ' OldNoteApp ', publisher: ' Example Corp ' },
+      { name: '', publisher: 'Ignored' },
+      { name: 'OldNoteApp', publisher: 'Example Corp' },
+    ]);
+    await store.flush();
+    expect(store.getKnownApps()).toEqual([
+      { name: 'OldNoteApp', publisher: 'Example Corp', lastSeen: expect.any(Number) },
+    ]);
+    const reopened = new LocalStore(root);
+    await reopened.init();
+    expect(reopened.getKnownApps().map((app) => app.name)).toEqual(['OldNoteApp']);
+  });
+});
+
+describe('known app inventory for leftover detection', () => {
+  it('remembers installed apps, skips empty names and persists across restarts', async () => {
+    const root = await fixture();
+    const store = new LocalStore(root);
+    await store.init();
+    expect(store.getKnownApps()).toEqual([]);
+    store.rememberApps([
+      { name: ' OldNoteApp ', publisher: ' Example Corp ' },
+      { name: '', publisher: 'Ignored' },
+      { name: 'OldNoteApp', publisher: 'Example Corp' },
+    ]);
+    await store.flush();
+    expect(store.getKnownApps()).toEqual([
+      { name: 'OldNoteApp', publisher: 'Example Corp', lastSeen: expect.any(Number) },
+    ]);
+    const reopened = new LocalStore(root);
+    await reopened.init();
+    expect(reopened.getKnownApps().map((app) => app.name)).toEqual(['OldNoteApp']);
   });
 });

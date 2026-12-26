@@ -5,6 +5,7 @@ using BurrowWin.Models;
 using BurrowWin.Services;
 using BurrowWin.ViewModels;
 using BurrowWin.Views;
+using BurrowWin.Localization;
 
 namespace BurrowWin;
 
@@ -23,7 +24,7 @@ public partial class App : Application
             .ConfigureServices(services =>
             {
                 services.AddSingleton<MainWindow>();
-                services.AddSingleton<ShellPage>();
+                services.AddTransient<ShellPage>();
                 services.AddSingleton<ShellViewModel>();
                 services.AddSingleton<INavigationService, NavigationService>();
                 services.AddSingleton<IApplicationSettingsService, JsonApplicationSettingsService>();
@@ -81,6 +82,9 @@ public partial class App : Application
     {
         var diagnostics = _host.Services.GetRequiredService<IStartupDiagnosticsService>();
         var settingsService = _host.Services.GetRequiredService<IApplicationSettingsService>();
+        // Apply the persisted (or system-detected) UI language before any window is built.
+        Loc.Initialize(Loc.ParsePreference(settingsService.Current.Language));
+        Loc.LanguageChanged += (_, _) => RebuildShellForLanguage();
         // Bring telemetry up before wiring exception handlers so a crash during
         // the rest of startup is still captured. Inert unless the user has
         // opted in AND a DSN/key is configured (release builds only).
@@ -232,6 +236,24 @@ public partial class App : Application
             finally
             {
                 _host.Dispose();
+            }
+        });
+    }
+
+    private void RebuildShellForLanguage()
+    {
+        var window = _window;
+        if (window is null)
+        {
+            return;
+        }
+
+        window.DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_window is MainWindow mainWindow)
+            {
+                var route = mainWindow.CurrentShell?.ViewModel.SelectedRoute;
+                mainWindow.ReloadShell(route);
             }
         });
     }

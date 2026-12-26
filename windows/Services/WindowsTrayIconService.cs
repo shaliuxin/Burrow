@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using WinRT.Interop;
 using BurrowWin.ViewModels;
 using BurrowWin.Views;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Services;
 
@@ -65,6 +66,27 @@ public sealed class WindowsTrayIconService : ITrayIconService
         _operationHistoryService = operationHistoryService;
         _shellViewModel = shellViewModel;
         _subclassProc = WindowSubclassProc;
+        Loc.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        var mainWindow = _mainWindow;
+        if (mainWindow is null)
+        {
+            return;
+        }
+
+        mainWindow.DispatcherQueue.TryEnqueue(() =>
+        {
+            // The HUD is rebuilt on demand; close any open instance so it reopens localized.
+            _trayHudWindow?.Close();
+            _trayHudWindow = null;
+            if (_isInitialized && _windowHandle != IntPtr.Zero)
+            {
+                TryShellNotifyIcon(NimModify, BuildNotifyIconData(NifTip), "Tray tooltip update");
+            }
+        });
     }
 
     public void Initialize(Window mainWindow)
@@ -235,17 +257,17 @@ public sealed class WindowsTrayIconService : ITrayIconService
         AppendMenu(menuHandle, MfString | MfDisabled | MfGrayed, UIntPtr.Zero, TrayIconTextFormatter.BuildNetworkLine(snapshot));
         AppendMenu(menuHandle, MfString | MfDisabled | MfGrayed, UIntPtr.Zero, TrayIconTextFormatter.BuildSampleLine(snapshot));
         AppendMenu(menuHandle, MfSeparator, UIntPtr.Zero, null);
-        AppendMenu(menuHandle, MfString, new UIntPtr(MenuHud), "Show Tray HUD");
-        AppendMenu(menuHandle, MfString, new UIntPtr(MenuOpen), "Open Burrow");
-        AppendMenu(menuHandle, MfString, new UIntPtr(MenuStatus), "Status");
-        AppendMenu(menuHandle, MfString, new UIntPtr(MenuHistory), "History");
-        AppendMenu(menuHandle, MfString, new UIntPtr(MenuActivity), "Activity");
+        AppendMenu(menuHandle, MfString, new UIntPtr(MenuHud), Loc.T("Tray_Menu_ShowHud"));
+        AppendMenu(menuHandle, MfString, new UIntPtr(MenuOpen), Loc.T("Tray_Menu_Open"));
+        AppendMenu(menuHandle, MfString, new UIntPtr(MenuStatus), Loc.T("Common_Status"));
+        AppendMenu(menuHandle, MfString, new UIntPtr(MenuHistory), Loc.T("Common_History"));
+        AppendMenu(menuHandle, MfString, new UIntPtr(MenuActivity), Loc.T("Common_Activity"));
         AppendMenu(menuHandle, MfSeparator, UIntPtr.Zero, null);
-        AppendMenu(menuHandle, MfString, new UIntPtr(MenuClean), "Clean");
-        AppendMenu(menuHandle, MfString, new UIntPtr(MenuOptimize), "Optimize");
-        AppendMenu(menuHandle, MfString, new UIntPtr(MenuSettings), "Settings");
+        AppendMenu(menuHandle, MfString, new UIntPtr(MenuClean), Loc.T("Common_Clean"));
+        AppendMenu(menuHandle, MfString, new UIntPtr(MenuOptimize), Loc.T("Common_Optimize"));
+        AppendMenu(menuHandle, MfString, new UIntPtr(MenuSettings), Loc.T("Common_Settings"));
         AppendMenu(menuHandle, MfSeparator, UIntPtr.Zero, null);
-        AppendMenu(menuHandle, MfString, new UIntPtr(MenuExit), "Exit Burrow");
+        AppendMenu(menuHandle, MfString, new UIntPtr(MenuExit), Loc.T("Tray_Menu_Exit"));
     }
 
     private void ExecuteMenuCommand(int command)

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using WinRT.Interop;
 using Windows.Graphics;
 using System.Runtime.InteropServices;
+using BurrowWin.Localization;
 using BurrowWin.Services;
 using BurrowWin.Ui;
 using BurrowWin.ViewModels;
@@ -26,6 +27,7 @@ public sealed partial class TrayHudWindow : Window
         Action<string?> navigate)
     {
         InitializeComponent();
+        Title = Loc.T("Hud_WindowTitle");
         ViewModel = new TrayHudViewModel(telemetrySamplerService, operationHistoryService);
         _navigate = navigate;
         HudRoot.DataContext = ViewModel;

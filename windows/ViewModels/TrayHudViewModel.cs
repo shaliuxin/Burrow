@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using BurrowWin.Models;
 using BurrowWin.Services;
+using BurrowWin.Localization;
 
 namespace BurrowWin.ViewModels;
 
@@ -21,13 +22,13 @@ public partial class TrayHudViewModel : ViewModelBase
     public ObservableCollection<ProcessTelemetry> TopProcesses { get; } = new();
 
     [ObservableProperty]
-    private string sampleText = "No telemetry sample yet";
+    private string sampleText = Loc.T("Hud_NoSample");
 
     [ObservableProperty]
     private string healthScore = "--";
 
     [ObservableProperty]
-    private string healthLabel = "warming up";
+    private string healthLabel = Loc.T("Hud_WarmingUp");
 
     [ObservableProperty]
     private string cpuText = "--";
@@ -42,10 +43,10 @@ public partial class TrayHudViewModel : ViewModelBase
     private string networkText = "--";
 
     [ObservableProperty]
-    private string activityTitle = "No activity";
+    private string activityTitle = Loc.T("Hud_NoActivity");
 
     [ObservableProperty]
-    private string activityDetail = "Burrow has not recorded an operation yet.";
+    private string activityDetail = Loc.T("Hud_NoActivityDetail");
 
     public async Task RefreshAsync()
     {

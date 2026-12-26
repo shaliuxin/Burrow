@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using BurrowWin.Services;
 using BurrowWin.ViewModels;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Pages;
 
@@ -45,10 +46,10 @@ public sealed partial class OptimizePage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Optimize with Mole",
-            Content = "This runs `mo optimize` and may restart Windows services or refresh system caches.",
-            PrimaryButtonText = "Optimize",
-            CloseButtonText = "Cancel",
+            Title = Loc.T("Dlg_Optimize_Title"),
+            Content = Loc.T("Dlg_Optimize_Content"),
+            PrimaryButtonText = Loc.T("Common_Optimize"),
+            CloseButtonText = Loc.T("Common_Cancel"),
             DefaultButton = ContentDialogButton.Close
         };
 

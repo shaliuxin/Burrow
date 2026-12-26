@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml;
 using BurrowWin.Models;
+using BurrowWin.Localization;
 
 namespace BurrowWin.ViewModels;
 
@@ -17,19 +18,19 @@ public partial class ApplicationRowViewModel : ObservableObject
 
     public string Name => Application.Name;
 
-    public string VersionText => string.IsNullOrWhiteSpace(Application.Version) ? "version unknown" : $"v{Application.Version}";
+    public string VersionText => string.IsNullOrWhiteSpace(Application.Version) ? Loc.T("Apps_VersionUnknown") : $"v{Application.Version}";
 
     public string Source => Application.Source;
 
     public string InstallLocation => string.IsNullOrWhiteSpace(Application.InstallLocation)
-        ? "No install path"
+        ? Loc.T("Apps_NoInstallPath")
         : Application.InstallLocation;
 
     public string Initials => Application.Initials;
 
     public string SizeText => Application.SizeText;
 
-    public string DetailLine => $"{VersionText} - {Source} - {InstallLocation}";
+    public string DetailLine => $"{VersionText} - {LocLabels.SourceLabel(Source)} - {InstallLocation}";
 
     public string RightSummary => Application.SizeText;
 

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using BurrowWin.Services;
+using BurrowWin.Localization;
 
 namespace BurrowWin.Models;
 
@@ -24,6 +25,8 @@ public partial class LeftoverCandidate : ObservableObject
     public string ApprovedScopeRoot { get; }
 
     public string SizeText => SystemTelemetryFormatter.Bytes(SizeBytes);
+
+    public string CategoryText => LocLabels.LeftoverCategoryLabel(Category);
 
     [ObservableProperty]
     private bool isSelected;
