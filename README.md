@@ -86,9 +86,9 @@ This fork tracks upstream `caezium/Burrow` (`main`, based on `1609483`) and leav
 | App | Build and tests | Unsigned packages |
 | --- | --- | --- |
 | WinUI preview | `dotnet test` — 181 passed | `Burrow-v0.10.1-win-x64-setup.exe`, `Burrow-v0.10.1-win-x64.zip` |
-| TypeScript rewrite | `npm run build`, `npm test` (70 passed), Playwright (21 passed) | `Burrow Preview Setup 0.1.0.exe`, `Burrow Preview-0.1.0-win.zip` |
+| TypeScript rewrite | `npm run build`, `npm test` (70 passed), Playwright (21 passed) | `Burrow.Preview.Setup.0.1.0.exe`, `Burrow.Preview-0.1.0-win.zip` |
 
-All four packages and `SHA256SUMS.txt` are attached to the [fork release](https://github.com/shaliuxin/Burrow/releases/latest). Build artifacts stay out of git; regenerate them with `windows/scripts/build-release.ps1` (WinUI) or `npm run package:win` (TypeScript rewrite). The packages are unsigned preview builds, as in upstream.
+All four packages and `SHA256SUMS.txt` are attached to the [fork release](https://github.com/shaliuxin/Burrow/releases/latest) (GitHub replaces spaces in uploaded asset names with dots; local build outputs keep their original names). Build artifacts stay out of git; regenerate them with `windows/scripts/build-release.ps1` (WinUI) or `npm run package:win` (TypeScript rewrite). The packages are unsigned preview builds, as in upstream.
 
 ## Screenshots
 
